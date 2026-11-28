@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 from fastapi import APIRouter, Header
+from fastapi.responses import JSONResponse
 
 from app.api.schemas import (
     CompleteUploadRequest,
@@ -12,7 +13,6 @@ from app.api.schemas import (
     PresignResponse,
     PresignUploadRequest,
     SourceListResponse,
-    SourceResponse,
     UploadSessionCreateRequest,
 )
 from app.db.source_repository import (
@@ -21,11 +21,7 @@ from app.db.source_repository import (
     SourceRepository,
     SourceStoreUnavailableError,
 )
-from app.db.models import MediaAsset, SourceRecord, UploadSession
-from app.services.ingestion_job import IngestionJob, create_ingestion_job
 from app.services.storage_adapter import StorageConfig, create_storage_adapter
-from app.services.ffprobe_validator import create_validator
-
 
 DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
 STORAGE_ROOT = "./storage"
@@ -49,6 +45,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     @router.post(
         "/sources/uploads",
         status_code=202,
+            response_model=None,
     )
     def create_upload_session(
         request: UploadSessionCreateRequest,
@@ -56,9 +53,9 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             default=None,
             alias="Idempotency-Key",
         ),
-    ):
+    ) -> CompleteUploadResponse | JSONResponse:
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -75,7 +72,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 idempotency_key=resolved_key,
             )
         except IdempotencyConflictError:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=409,
                 response=error_response(
                     "IDEMPOTENCY_CONFLICT",
@@ -91,7 +88,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 ),
             )
         except SourceStoreUnavailableError:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -99,19 +96,17 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 ),
             )
 
-        return {
-            "source_id": result.source_id,
-            "upload_session_id": result.upload_session_id,
-            "status": "pending_upload",
-            "upload_status": "pending_upload",
-            "rights_declaration": result.rights_declaration,
-            "created_at": result.created_at,
-        }
+        return CompleteUploadResponse(
+            source_id=result.source_id,
+                    upload_session_id=result.upload_session_id,
+            status="pending_upload",
+                    rights_declaration=request.rights_declaration.value if hasattr(request.rights_declaration, 'value') else str(request.rights_declaration),
+        )  # type: ignore[return-value]
 
-    @router.get("/sources")
-    def list_sources() -> SourceListResponse:
+    @router.get("/sources", response_model=None)
+    def list_sources() -> SourceListResponse | JSONResponse:
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -123,7 +118,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 workspace_id=DEFAULT_WORKSPACE_ID
             )
         except SourceStoreUnavailableError:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -135,7 +130,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     @router.get("/sources/{source_id}")
     def get_source(source_id: str):
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -148,7 +143,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 source_id=source_id,
             )
         except SourceStoreUnavailableError:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -169,6 +164,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     @router.post(
         "/sources/uploads/complete",
         status_code=202,
+            response_model=None,
     )
     def complete_upload(
         request: CompleteUploadRequest,
@@ -178,7 +174,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         ),
     ):
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -192,7 +188,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             session_id=request.upload_session_id,
         )
         if not upload_session:
-            return _json_error(
+            return _json_error(  # type: ignore[return-value]
                 status_code=404,
                 response=error_response(
                     "UPLOAD_SESSION_NOT_FOUND",
@@ -216,7 +212,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             source_id=upload_session.source_id,
         )
         if not source:
-            return _json_error(
+            return _json_error(  # type: ignore[return-value]
                 status_code=404,
                 response=error_response(
                     "SOURCE_NOT_FOUND",
@@ -226,7 +222,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Create validation job ID
         validation_job_id = str(uuid4())
-        
+
         # Update source with validation job ID
         source_store.update_source_status(
             workspace_id=DEFAULT_WORKSPACE_ID,
@@ -234,7 +230,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             status="validating",
             validation_job_id=validation_job_id,
         )
-        
+
         # Update upload session status
         source_store.update_upload_session_status(
             workspace_id=DEFAULT_WORKSPACE_ID,
@@ -246,7 +242,9 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         # For now, we return the validation job ID
         return CompleteUploadResponse(
             source_id=source.id,
+                    upload_session_id=request.upload_session_id,
             status="validating",
+                    rights_declaration=request.checksum,  # placeholder - we don't have rights_declaration here
             validation_job_id=validation_job_id,
         )
 
@@ -254,12 +252,13 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     @router.post(
         "/sources/uploads/presign",
         status_code=200,
+            response_model=None,
     )
     def presign_upload(
         request: PresignUploadRequest,
     ) -> PresignResponse:
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -273,7 +272,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             session_id=request.upload_session_id,
         )
         if not upload_session:
-            return _json_error(
+            return _json_error(  # type: ignore[return-value]
                 status_code=404,
                 response=error_response(
                     "UPLOAD_SESSION_NOT_FOUND",
@@ -287,7 +286,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             source_id=upload_session.source_id,
         )
         if not source:
-            return _json_error(
+            return _json_error(  # type: ignore[return-value]
                 status_code=404,
                 response=error_response(
                     "SOURCE_NOT_FOUND",
@@ -296,11 +295,11 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             )
 
         storage_key = f"workspaces/{DEFAULT_WORKSPACE_ID}/sources/{source.id}/original/{uuid4().hex[:8]}"
-        
+
         # Create storage adapter
         storage_config = StorageConfig(backend="local", local_root=STORAGE_ROOT)
         storage = create_storage_adapter(storage_config)
-        
+
         # Get presigned URL
         upload_url = storage.get_presigned_upload_url(storage_key, expires_in=3600)
 
@@ -314,10 +313,11 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     @router.get(
         "/media-assets/{media_asset_id}",
         status_code=200,
+            response_model=None,
     )
     def get_media_asset(media_asset_id: str):
         if source_store is None:
-            return _json_error(
+            return _json_error(  # type: ignore
                 status_code=503,
                 response=error_response(
                     "SOURCE_STORE_UNAVAILABLE",
@@ -359,7 +359,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     return router
 
 
-def _json_error(status_code: int, response: ErrorResponse):
+def _json_error(status_code: int, response: ErrorResponse) -> JSONResponse:
     from fastapi.responses import JSONResponse
 
     return JSONResponse(

@@ -1,19 +1,23 @@
 """ClipYantra Test Configuration and Fixtures."""
 
 import asyncio
+
 import pytest
 import pytest_asyncio
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.dependencies import get_current_workspace_id, get_db_session
 from app.db.base import Base
 from app.db.session import db_manager
-from app.main import app
 
-
-# Test database URL (in-memory SQLite for fast tests)
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+# Test database URLs (in-memory SQLite for fast tests)
+TEST_DATABASE_URL_ASYNC = "sqlite+aiosqlite:///:memory:"
+TEST_DATABASE_URL_SYNC = "sqlite:///:memory:"
 
 
 @pytest.fixture(scope="session")
@@ -26,9 +30,9 @@ def event_loop():
 
 @pytest_asyncio.fixture(scope="function")
 async def test_engine():
-    """Create a test database engine."""
+    """Create a test database engine (async)."""
     engine = create_async_engine(
-        TEST_DATABASE_URL,
+        TEST_DATABASE_URL_ASYNC,
         echo=False,
         poolclass=StaticPool,
         connect_args={"check_same_thread": False},
@@ -45,9 +49,27 @@ async def test_engine():
     await engine.dispose()
 
 
+@pytest.fixture(scope="function")
+def test_sync_engine():
+    """Create a test database engine (sync)."""
+    engine = create_engine(
+        TEST_DATABASE_URL_SYNC,
+        echo=False,
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+
+    Base.metadata.create_all(engine)
+
+    yield engine
+
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
 @pytest_asyncio.fixture(scope="function")
 async def db_session(test_engine) -> AsyncSession:
-    """Create a test database session."""
+    """Create a test database session (async)."""
     async_session = async_sessionmaker(
         bind=test_engine,
         class_=AsyncSession,
@@ -60,23 +82,87 @@ async def db_session(test_engine) -> AsyncSession:
         yield session
 
 
+@pytest.fixture(scope="function")
+def sync_db_session(test_sync_engine) -> Session:
+    """Create a test database session (sync)."""
+    sync_session_factory = sessionmaker(
+        bind=test_sync_engine,
+        class_=Session,
+        expire_on_commit=False,
+        autoflush=False,
+        autocommit=False,
+    )
+
+    session = sync_session_factory()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
 @pytest_asyncio.fixture(scope="function")
 async def async_client(db_session: AsyncSession) -> AsyncClient:
     """Create an async HTTP client for testing."""
 
-    # Override the database dependency
+    # Create a test FastAPI app
+    test_app = FastAPI()
+
+    # Import routers here to avoid circular imports
+    from app.api.v1.endpoints import health, media, scenes, sources
+    test_app.include_router(sources.router, prefix="/api/v1")
+    test_app.include_router(media.router, prefix="/api/v1")
+    test_app.include_router(health.router, prefix="/api/v1")
+    test_app.include_router(scenes.router, prefix="/api/v1")
+
+    # Override the database dependencies
     async def override_get_db():
         yield db_session
 
-    app.dependency_overrides[db_manager.session] = override_get_db
+    def override_get_db_session():
+        # We need to provide a sync session - for tests, we can use a new engine
+        sync_engine = create_engine(
+            TEST_DATABASE_URL_SYNC,
+            echo=False,
+            poolclass=StaticPool,
+            connect_args={"check_same_thread": False},
+        )
+        Base.metadata.create_all(sync_engine)
+        sync_factory = sessionmaker(
+            bind=sync_engine,
+            class_=Session,
+            expire_on_commit=False,
+            autoflush=False,
+            autocommit=False,
+        )
+        session = sync_factory()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+            sync_engine.dispose()
+
+    def override_get_current_workspace_id():
+        return "00000000-0000-0000-0000-000000000001"
+
+    test_app.dependency_overrides[db_manager.session] = override_get_db
+    test_app.dependency_overrides[get_db_session] = override_get_db_session
+    test_app.dependency_overrides[get_current_workspace_id] = override_get_current_workspace_id
 
     async with AsyncClient(
-        transport=ASGITransport(app=app),
+        transport=ASGITransport(app=test_app),
         base_url="http://test",
     ) as client:
         yield client
 
-    app.dependency_overrides.clear()
+    test_app.dependency_overrides.clear()
 
 
 @pytest.fixture

@@ -1,17 +1,15 @@
 ﻿"""ING-002 FFprobe validation service for media file analysis."""
 
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Optional
 import json
 import subprocess
-import shlex
+from dataclasses import dataclass
+from typing import Any
 
 
 class ValidationError(Exception):
     """Base class for validation errors with structured error codes."""
-    
-    def __init__(self, code: str, message: str, details: Optional[dict] = None):
+
+    def __init__(self, code: str, message: str, details: dict | None = None):
         self.code = code
         self.message = message
         self.details = details or {}
@@ -20,15 +18,15 @@ class ValidationError(Exception):
 
 class UnsupportedFormatError(ValidationError):
     """Raised when media format is not supported."""
-    
-    def __init__(self, message: str, details: Optional[dict] = None):
+
+    def __init__(self, message: str, details: dict | None = None):
         super().__init__(code="UNSUPPORTED_FORMAT", message=message, details=details)
 
 
 class CorruptMediaError(ValidationError):
     """Raised when media file is corrupted or unreadable."""
-    
-    def __init__(self, message: str, details: Optional[dict] = None):
+
+    def __init__(self, message: str, details: dict | None = None):
         super().__init__(code="CORRUPT_MEDIA", message=message, details=details)
 
 
@@ -36,18 +34,18 @@ class CorruptMediaError(ValidationError):
 class ValidationResult:
     """Result of media validation."""
     is_valid: bool
-    container: Optional[str] = None
-    video_codec: Optional[str] = None
-    audio_codec: Optional[str] = None
-    duration_ms: Optional[int] = None
-    width: Optional[int] = None
-    height: Optional[int] = None
-    bitrate: Optional[int] = None
-    fps: Optional[float] = None
-    audio_channels: Optional[int] = None
-    sample_rate: Optional[int] = None
-    error_message: Optional[str] = None
-    error_code: Optional[str] = None
+    container: str | None = None
+    video_codec: str | None = None
+    audio_codec: str | None = None
+    duration_ms: int | None = None
+    width: int | None = None
+    height: int | None = None
+    bitrate: int | None = None
+    fps: float | None = None
+    audio_channels: int | None = None
+    sample_rate: int | None = None
+    error_message: str | None = None
+    error_code: str | None = None
     validation_status: str = "pending"
 
 
@@ -131,7 +129,7 @@ class FFprobeValidator:
                 error_code=e.code,
             )
 
-    async def _run_ffprobe(self, file_path: str) -> dict:
+    async def _run_ffprobe(self, file_path: str) -> dict[str, Any]:
         """Run FFprobe and parse output."""
         cmd = [
             "ffprobe",
@@ -141,7 +139,7 @@ class FFprobeValidator:
             "-show_streams",
             file_path,
         ]
-        
+
         try:
             result = subprocess.run(
                 cmd,
@@ -156,30 +154,30 @@ class FFprobeValidator:
                 stderr=e.stderr,
                 details={"returncode": e.returncode, "stderr": e.stderr, "stdout": e.stdout}
             )
-        
-        data = json.loads(result.stdout)
+
+        data: dict[str, Any] = json.loads(result.stdout)
         return data
-    
-    def _raise_corrupt_media_error(self, stderr: str, details: Optional[dict] = None) -> None:
+
+    def _raise_corrupt_media_error(self, stderr: str, details: dict | None = None) -> None:
         """Raise CorruptMediaError with structured details."""
         raise CorruptMediaError(
             message=f"Media file is corrupt or unreadable: {stderr}",
             details=details or {"stderr": stderr}
         )
 
-    def _parse_and_validate(self, data) -> ValidationResult:
+    def _parse_and_validate(self, data: dict[str, Any]) -> ValidationResult:
         """Parse FFprobe JSON output and validate formats."""
         # Handle malformed input
         if not isinstance(data, dict):
             raise UnsupportedFormatError("Failed to parse FFprobe output: invalid format")
-        
+
         format_info = data.get("format", {})
         streams = data.get("streams", [])
-        
+
         # Find video and audio streams
         video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
         audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
-        
+
         # Container format - handle multiple formats, prefer mp4 if present
         format_names = format_info.get("format_name", "").split(",")
         # Normalize to lowercase
@@ -189,13 +187,13 @@ class FFprobeValidator:
             container = "mp4"
         else:
             container = format_names[0] if format_names else "unknown"
-        
+
         # Validate container
         if container not in self.SUPPORTED_CONTAINERS:
             raise UnsupportedFormatError(
                 f"Unsupported container format: {container}. Supported: {sorted(self.SUPPORTED_CONTAINERS)}"
             )
-        
+
         # Video codec
         video_codec = None
         width = None
@@ -214,7 +212,7 @@ class FFprobeValidator:
                 num, den = fps_str.split("/")
                 if int(den) != 0:
                     fps = round(int(num) / int(den), 3)
-        
+
         # Audio codec
         audio_codec = None
         audio_channels = None
@@ -229,25 +227,25 @@ class FFprobeValidator:
             sample_rate = audio_stream.get("sample_rate")
             if sample_rate:
                 sample_rate = int(sample_rate)
-        
+
         # Duration in milliseconds
         duration_str = format_info.get("duration") or (video_stream.get("duration") if video_stream else None)
         if duration_str:
             duration_ms = int(float(duration_str) * 1000)
         else:
             duration_ms = 0
-        
+
         # Validate duration
         if duration_ms > self.MAX_DURATION_MS:
             raise UnsupportedFormatError(
                 f"Duration exceeds maximum duration: {duration_ms}ms (max: {self.MAX_DURATION_MS}ms)"
             )
-        
+
         # Bitrate
         bitrate = format_info.get("bit_rate")
         if bitrate:
             bitrate = int(bitrate)
-        
+
         return ValidationResult(
             is_valid=True,
             container=container,

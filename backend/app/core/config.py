@@ -2,7 +2,7 @@
 
 import re
 from functools import lru_cache
-from typing import List, Optional
+
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,13 +10,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class ConfigurationError(ValueError):
     """Raised when configuration is invalid or malformed."""
     pass
-
-
-def normalize_database_url(url: str) -> str:
-    """Normalize database URL for psycopg3."""
-    if url.startswith("postgresql://"):
-        return url.replace("postgresql://", "postgresql+psycopg://", 1)
-    return url
 
 
 class Settings(BaseSettings):
@@ -44,19 +37,19 @@ class Settings(BaseSettings):
     api_workers: int = 4
 
     # CORS
-    cors_origins: List[str] = Field(
+    cors_origins: list[str] = Field(
         default=["http://localhost:3000", "http://localhost:5173"],
         description="Allowed CORS origins",
     )
 
     # Database
-    database_url: Optional[SecretStr] = None
+    database_url: SecretStr | None = None
     database_pool_size: int = 20
     database_max_overflow: int = 10
     database_pool_timeout: int = 30
 
     # Redis
-    redis_url: Optional[SecretStr] = None
+    redis_url: SecretStr | None = None
     redis_max_connections: int = 50
 
     # Security
@@ -74,11 +67,15 @@ class Settings(BaseSettings):
         description="Storage backend: local, s3, gcs, azure",
     )
     local_storage_path: str = "./storage"
-    s3_bucket: Optional[str] = None
-    s3_region: Optional[str] = None
-    s3_access_key: Optional[str] = None
-    s3_secret_key: Optional[str] = None
-    s3_endpoint_url: Optional[str] = None
+    storage_local_root: str = "./storage"  # Alias for local_storage_path
+    s3_bucket: str | None = None
+    s3_region: str | None = None
+    s3_access_key: str | None = None
+    s3_secret_key: str | None = None
+    s3_endpoint_url: str | None = None
+
+    # App metadata
+    app_name: str = "ClipYantra"
 
     # Celery
     celery_broker_url: str = Field(
@@ -96,15 +93,15 @@ class Settings(BaseSettings):
     ffmpeg_path: str = "ffmpeg"
     ffprobe_path: str = "ffprobe"
     max_file_size_mb: int = 5000
-    allowed_video_codecs: List[str] = Field(
+    allowed_video_codecs: list[str] = Field(
         default=["h264", "hevc", "vp9", "av1"],
         description="Allowed video codecs",
     )
-    allowed_audio_codecs: List[str] = Field(
+    allowed_audio_codecs: list[str] = Field(
         default=["aac", "mp3", "opus", "flac"],
         description="Allowed audio codecs",
     )
-    allowed_containers: List[str] = Field(
+    allowed_containers: list[str] = Field(
         default=["mp4", "mov", "webm", "mkv"],
         description="Allowed container formats",
     )
@@ -113,15 +110,15 @@ class Settings(BaseSettings):
     transcription_routing_policy: str = "local_first"
     whisperx_model: str = "large-v3"
     whisperx_device: str = "auto"
-    deepgram_api_key: Optional[str] = None
+    deepgram_api_key: str | None = None
     deepgram_model: str = "nova-2"
-    groq_api_key: Optional[str] = None
+    groq_api_key: str | None = None
     groq_model: str = "whisper-large-v3"
-    openai_api_key: Optional[str] = None
+    openai_api_key: str | None = None
     openai_whisper_model: str = "whisper-1"
-    nvidia_nim_base_url: Optional[str] = None
+    nvidia_nim_base_url: str | None = None
     nvidia_nim_model: str = "parakeet-rnnt-1.1b"
-    nvidia_nim_api_key: Optional[str] = None
+    nvidia_nim_api_key: str | None = None
 
     # Audio Extraction
     audio_sample_rate: int = 16000
@@ -155,10 +152,10 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
     log_format: str = "json"
-    log_file: Optional[str] = None
+    log_file: str | None = None
 
     # Monitoring
-    sentry_dsn: Optional[str] = None
+    sentry_dsn: str | None = None
     prometheus_metrics_enabled: bool = True
 
     # Property aliases for uppercase access (backward compatibility)
@@ -203,11 +200,11 @@ class Settings(BaseSettings):
         return self.api_workers
 
     @property
-    def CORS_ORIGINS(self) -> List[str]:
+    def CORS_ORIGINS(self) -> list[str]:
         return self.cors_origins
 
     @property
-    def DATABASE_URL(self) -> Optional[SecretStr]:
+    def DATABASE_URL(self) -> SecretStr | None:
         return self.database_url
 
     @property
@@ -223,7 +220,7 @@ class Settings(BaseSettings):
         return self.database_pool_timeout
 
     @property
-    def REDIS_URL(self) -> Optional[SecretStr]:
+    def REDIS_URL(self) -> SecretStr | None:
         return self.redis_url
 
     @property
@@ -255,23 +252,23 @@ class Settings(BaseSettings):
         return self.local_storage_path
 
     @property
-    def S3_BUCKET(self) -> Optional[str]:
+    def S3_BUCKET(self) -> str | None:
         return self.s3_bucket
 
     @property
-    def S3_REGION(self) -> Optional[str]:
+    def S3_REGION(self) -> str | None:
         return self.s3_region
 
     @property
-    def S3_ACCESS_KEY(self) -> Optional[str]:
+    def S3_ACCESS_KEY(self) -> str | None:
         return self.s3_access_key
 
     @property
-    def S3_SECRET_KEY(self) -> Optional[str]:
+    def S3_SECRET_KEY(self) -> str | None:
         return self.s3_secret_key
 
     @property
-    def S3_ENDPOINT_URL(self) -> Optional[str]:
+    def S3_ENDPOINT_URL(self) -> str | None:
         return self.s3_endpoint_url
 
     @property
@@ -303,15 +300,15 @@ class Settings(BaseSettings):
         return self.max_file_size_mb
 
     @property
-    def ALLOWED_VIDEO_CODECS(self) -> List[str]:
+    def ALLOWED_VIDEO_CODECS(self) -> list[str]:
         return self.allowed_video_codecs
 
     @property
-    def ALLOWED_AUDIO_CODECS(self) -> List[str]:
+    def ALLOWED_AUDIO_CODECS(self) -> list[str]:
         return self.allowed_audio_codecs
 
     @property
-    def ALLOWED_CONTAINERS(self) -> List[str]:
+    def ALLOWED_CONTAINERS(self) -> list[str]:
         return self.allowed_containers
 
     @property
@@ -323,11 +320,19 @@ class Settings(BaseSettings):
         return self.log_format
 
     @property
-    def LOG_FILE(self) -> Optional[str]:
+    def LOG_FILE(self) -> str | None:
         return self.log_file
 
     @property
-    def SENTRY_DSN(self) -> Optional[str]:
+    def STORAGE_LOCAL_ROOT(self) -> str:
+        return self.storage_local_root
+
+    @property
+    def APP_NAME(self) -> str:
+        return self.app_name
+
+    @property
+    def SENTRY_DSN(self) -> str | None:
         return self.sentry_dsn
 
     @property
@@ -348,7 +353,7 @@ class Settings(BaseSettings):
         return self.whisperx_device
 
     @property
-    def DEEPGRAM_API_KEY(self) -> Optional[str]:
+    def DEEPGRAM_API_KEY(self) -> str | None:
         return self.deepgram_api_key
 
     @property
@@ -356,7 +361,7 @@ class Settings(BaseSettings):
         return self.deepgram_model
 
     @property
-    def GROQ_API_KEY(self) -> Optional[str]:
+    def GROQ_API_KEY(self) -> str | None:
         return self.groq_api_key
 
     @property
@@ -364,7 +369,7 @@ class Settings(BaseSettings):
         return self.groq_model
 
     @property
-    def OPENAI_API_KEY(self) -> Optional[str]:
+    def OPENAI_API_KEY(self) -> str | None:
         return self.openai_api_key
 
     @property
@@ -372,7 +377,7 @@ class Settings(BaseSettings):
         return self.openai_whisper_model
 
     @property
-    def NVIDIA_NIM_BASE_URL(self) -> Optional[str]:
+    def NVIDIA_NIM_BASE_URL(self) -> str | None:
         return self.nvidia_nim_base_url
 
     @property
@@ -380,7 +385,7 @@ class Settings(BaseSettings):
         return self.nvidia_nim_model
 
     @property
-    def NVIDIA_NIM_API_KEY(self) -> Optional[str]:
+    def NVIDIA_NIM_API_KEY(self) -> str | None:
         return self.nvidia_nim_api_key
 
     @property
@@ -399,26 +404,30 @@ class Settings(BaseSettings):
     def CHUNK_OVERLAP_SECONDS(self) -> int:
         return self.chunk_overlap_seconds
 
-        # Scene Detection properties (ING-004)
-        @property
-        def SCENE_DEFAULT_THRESHOLD(self) -> float:
-            return self.scene_default_threshold
+    # Scene Detection properties (ING-004)
+    @property
+    def SCENE_DEFAULT_THRESHOLD(self) -> float:
+        return self.scene_default_threshold
 
-        @property
-        def SCENE_MIN_DURATION_MS(self) -> int:
-            return self.scene_min_duration_ms
+    @property
+    def SCENE_MIN_DURATION_MS(self) -> int:
+        return self.scene_min_duration_ms
 
-        @property
-        def KEYFRAME_DEFAULT_FORMAT(self) -> str:
-            return self.keyframe_default_format
+    @property
+    def KEYFRAME_DEFAULT_FORMAT(self) -> str:
+        return self.keyframe_default_format
 
-        @property
-        def KEYFRAME_DEFAULT_QUALITY(self) -> int:
-            return self.keyframe_default_quality
+    @property
+    def KEYFRAME_DEFAULT_QUALITY(self) -> int:
+        return self.keyframe_default_quality
+
+    @property
+    def ENVIRONMENT(self) -> str:
+        return self.app_env
 
     @field_validator("database_url", mode="before")
     @classmethod
-    def validate_database_url(cls, v: Optional[str]) -> Optional[SecretStr]:
+    def validate_database_url(cls, v: str | None) -> SecretStr | None:
         if v is None or v == "":
             return None
         # Handle case where v is already a SecretStr (from pydantic model)
@@ -457,13 +466,13 @@ class Settings(BaseSettings):
 
     @field_validator("redis_url", mode="before")
     @classmethod
-    def validate_redis_url(cls, v: Optional[str]) -> Optional[SecretStr]:
+    def validate_redis_url(cls, v: str | None) -> SecretStr | None:
         if v is None or v == "":
             return None
         return SecretStr(v)
 
 
-def normalize_database_url(url: Optional[str]) -> Optional[str]:
+def normalize_database_url(url: str | None) -> str | None:
     """Normalize database URL for SQLAlchemy compatibility."""
     if url is None:
         return None
@@ -475,10 +484,32 @@ def normalize_database_url(url: Optional[str]) -> Optional[str]:
     return url
 
 
-def load_settings(env_file: Optional[str] = None) -> Settings:
-    """Load settings from environment and optional env file."""
+def load_settings(env_file: str | None = None) -> Settings:
+    """Load settings from environment and optional env file.
+    
+    If env_file is None, no .env file is loaded (only environment variables).
+    """
     try:
-        return Settings(_env_file=env_file)
+        if env_file is not None:
+            # Create a temporary Settings class with the specific env_file
+            class TempSettings(Settings):
+                model_config = SettingsConfigDict(
+                    env_file=env_file,
+                    env_file_encoding="utf-8",
+                    case_sensitive=False,
+                    extra="ignore",
+                )
+            return TempSettings()
+        else:
+            # No env_file - load from environment variables only, no .env file
+            class EnvOnlySettings(Settings):
+                model_config = SettingsConfigDict(
+                    env_file=None,
+                    env_file_encoding="utf-8",
+                    case_sensitive=False,
+                    extra="ignore",
+                )
+            return EnvOnlySettings()
     except Exception as e:
         # Re-raise ConfigurationError if it's the root cause
         if isinstance(e, ConfigurationError):

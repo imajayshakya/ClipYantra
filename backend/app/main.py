@@ -1,29 +1,31 @@
 ﻿"""ClipYantra FastAPI Application Factory."""
 
 from contextlib import asynccontextmanager
-from typing import Optional
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.sources import create_sources_router
+from app.api.v1.api import api_router
+from app.db.source_repository import SourceRepository
+from app.api.v1.endpoints.health import router as health_router
+from app.api.v1.endpoints.health import set_database_probe
 from app.core.config import Settings, get_settings
-from app.core.logging import setup_logging
 from app.core.exceptions import (
     ClipYantraException,
     clipyantra_exception_handler,
-    validation_exception_handler,
     pydantic_validation_exception_handler,
+    validation_exception_handler,
 )
-from app.api.v1.api import api_router
-from app.api.sources import create_sources_router
-from app.db.session import init_db, close_db
-from app.api.v1.endpoints.health import router as health_router, set_database_probe
+from app.core.logging import setup_logging
+from app.db.session import close_db, init_db
 
 
 def create_app(
-    settings: Optional[Settings] = None,
-    database_probe: Optional[object] = None,
-    source_store: Optional[object] = None,
+    settings: Settings | None = None,
+    database_probe: object | None = None,
+    source_store: "SourceRepository | None" = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     if settings is None:
@@ -59,11 +61,15 @@ def create_app(
     )
 
     # Exception handlers
-    app.add_exception_handler(ClipYantraException, clipyantra_exception_handler)
-    app.add_exception_handler(ValueError, validation_exception_handler)
+    from app.core.exceptions import (
+        clipyantra_exception_handler,
+        validation_exception_handler,
+        pydantic_validation_exception_handler,
+    )
     from fastapi.exceptions import RequestValidationError
-    app.add_exception_handler(RequestValidationError, validation_exception_handler)
     from pydantic import ValidationError as PydanticValidationError
+    app.add_exception_handler(ClipYantraException, clipyantra_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(PydanticValidationError, pydantic_validation_exception_handler)
 
     # Include API router

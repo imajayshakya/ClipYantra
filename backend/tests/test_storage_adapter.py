@@ -1,20 +1,20 @@
 """Unit tests for storage adapters (ING-002 AC4, AC5)."""
 
-import pytest
-import tempfile
-import os
-from pathlib import Path
-from unittest.mock import Mock, patch, AsyncMock, MagicMock
 import hashlib
+import tempfile
+from pathlib import Path
+from unittest.mock import Mock, patch
 
-from app.services.storage_adapter import (
-    StorageAdapter,
-    LocalFilesystemAdapter,
-    StorageConfig,
-    create_storage_adapter,
-    StorageError,
-)
+import pytest
+
 from app.services.s3_adapter import S3Adapter
+from app.services.storage_adapter import (
+    LocalFilesystemAdapter,
+    StorageAdapter,
+    StorageConfig,
+    StorageError,
+    create_storage_adapter,
+)
 
 
 class TestStorageConfig:

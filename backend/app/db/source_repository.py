@@ -3,7 +3,10 @@
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -15,7 +18,7 @@ from app.api.schemas import (
     SourceType,
     UploadSessionCreateRequest,
 )
-from app.db.models import MediaAsset, SourceRecord, SourceRights, UploadSession, Scene
+from app.db.models import MediaAsset, Scene, SourceRecord, SourceRights, UploadSession
 
 
 class IdempotencyConflictError(RuntimeError):
@@ -137,7 +140,7 @@ class SourceRepository:
 
     @staticmethod
     def _find_existing(
-        session,
+            session: "Session",
         workspace_id: str,
         idempotency_key: str,
     ) -> UploadSession | None:
@@ -150,7 +153,7 @@ class SourceRepository:
 
     def _replay(
         self,
-        session,
+            session: "Session",
         existing: UploadSession,
         fingerprint: str,
     ) -> UploadSessionCreationResult:
@@ -267,12 +270,13 @@ class SourceRepository:
         """Get upload session by ID."""
         try:
             with self._session_factory() as session:
-                return session.scalar(
+                    result: UploadSession | None = session.scalar(
                     select(UploadSession).where(
                         UploadSession.workspace_id == workspace_id,
                         UploadSession.id == session_id,
                 )
                 )
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -335,7 +339,8 @@ class SourceRepository:
         """Get media asset by ID."""
         try:
             with self._session_factory() as session:
-                return session.get(MediaAsset, media_asset_id)
+                    result: MediaAsset | None = session.get(MediaAsset, media_asset_id)
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -345,9 +350,10 @@ class SourceRepository:
         """Get media asset by source ID."""
         try:
             with self._session_factory() as session:
-                return session.scalar(
+                    result: MediaAsset | None = session.scalar(
                     select(MediaAsset).where(MediaAsset.source_id == source_id)
                 )
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -372,13 +378,7 @@ class SourceRepository:
                 "Source store is unavailable."
             ) from exc
 
-
-def create_source_repository(engine) -> SourceRepository:
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
-    return SourceRepository(factory)
-
-
-# ING-004: Scene repository methods
+    # ING-004: Scene repository methods
 
     def create_scene(self, scene: Scene) -> Scene:
         """Create a new scene record."""
@@ -403,7 +403,8 @@ def create_source_repository(engine) -> SourceRepository:
         """Get scene by ID."""
         try:
             with self._session_factory() as session:
-                return session.get(Scene, scene_id)
+                result: Scene | None = session.get(Scene, scene_id)
+                return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -418,11 +419,11 @@ def create_source_repository(engine) -> SourceRepository:
         """List scenes for a media asset with pagination."""
         try:
             with self._session_factory() as session:
+                from sqlalchemy import func
                 # Get total count
                 total = session.scalar(
-                    select(Scene)
+                    select(func.count(Scene.id))
                     .where(Scene.media_asset_id == media_asset_id)
-                    .count()
                 )
                 # Get paginated results
                 offset = (page - 1) * page_size
@@ -467,7 +468,7 @@ def create_source_repository(engine) -> SourceRepository:
                     delete(Scene).where(Scene.media_asset_id == media_asset_id)
                 )
                 session.commit()
-                return result.rowcount
+                return result.rowcount or 0
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -488,3 +489,8 @@ def create_source_repository(engine) -> SourceRepository:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
             ) from exc
+
+
+def create_source_repository(engine) -> SourceRepository:
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    return SourceRepository(factory)

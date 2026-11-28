@@ -1,7 +1,7 @@
 """ClipYantra Common Schemas."""
 
-from typing import Any, Generic, List, Optional, TypeVar
 from datetime import datetime
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,14 +52,14 @@ class PaginationParams(BaseModel):
 class PaginatedResponse(BaseModel, Generic[T]):
     """Paginated response wrapper."""
 
-    items: List[T]
+    items: list[T]
     total: int
     page: int
     page_size: int
     total_pages: int
 
     @classmethod
-    def create(cls, items: List[T], total: int, params: PaginationParams) -> "PaginatedResponse[T]":
+    def create(cls, items: list[T], total: int, params: PaginationParams) -> "PaginatedResponse[T]":
         total_pages = (total + params.page_size - 1) // params.page_size
         return cls(
             items=items,
@@ -93,7 +93,7 @@ class HealthResponse(BaseModel):
 
     status: str = "healthy"
     service: str
-    version: Optional[str] = None
+    version: str | None = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -101,4 +101,4 @@ class MessageResponse(BaseModel):
     """Simple message response."""
 
     message: str
-    detail: Optional[str] = None
+    detail: str | None = None

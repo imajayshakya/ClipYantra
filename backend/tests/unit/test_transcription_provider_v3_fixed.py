@@ -1,20 +1,20 @@
 """Unit tests for TranscriptionProvider implementations (ING-003)."""
 
-import pytest
 from pathlib import Path
-from unittest.mock import AsyncMock, patch, MagicMock
+
+import pytest
 
 from app.services.transcription_provider import (
+    DeepgramProvider,
+    GroqProvider,
+    NvidiaNimProvider,
+    OpenAIProvider,
+    SegmentResult,
     TranscriptionProvider,
     TranscriptionRequest,
     TranscriptionResult,
-    SegmentResult,
-    WordAlignment,
     WhisperXProvider,
-    DeepgramProvider,
-    GroqProvider,
-    OpenAIProvider,
-    NvidiaNimProvider,
+    WordAlignment,
 )
 
 
@@ -134,23 +134,23 @@ class TestTranscriptionProviderBase:
         class TestProvider(TranscriptionProvider):
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-            
+
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             @property
             def supports_diarization(self) -> bool:
                 return False
-            
+
             @property
             def supports_word_alignments(self) -> bool:
                 return False
-            
+
             @property
             def supported_languages(self) -> set[str]:
                 return {"en"}
@@ -179,7 +179,7 @@ class TestTranscriptionProviderBase:
                 return {"en"}
             async def transcribe(self, request):
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supports_diarization is False
 
@@ -200,7 +200,7 @@ class TestTranscriptionProviderBase:
                 return {"en"}
             async def transcribe(self, request):
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supports_word_alignments is False
 
@@ -224,7 +224,7 @@ class TestTranscriptionProviderBase:
                 return set()
             async def transcribe(self, request):
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supported_languages == set()
 
@@ -234,26 +234,26 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             @property
             def supports_diarization(self) -> bool:
                 return False
-            
+
             @property
             def supports_word_alignments(self) -> bool:
                 return True
-            
+
             @property
             def supported_languages(self) -> set[str]:
                 return {"en"}
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -269,26 +269,26 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             @property
             def supports_diarization(self) -> bool:
                 return True
-            
+
             @property
             def supports_word_alignments(self) -> bool:
                 return False
-            
+
             @property
             def supported_languages(self) -> set[str]:
                 return {"en"}
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -304,26 +304,26 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             @property
             def supports_diarization(self) -> bool:
                 return True
-            
+
             @property
             def supports_word_alignments(self) -> bool:
                 return True
-            
+
             @property
             def supported_languages(self) -> set[str]:
                 return {"en"}
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -565,23 +565,23 @@ class TestProviderValidationClassmethod:
         class TestProvider(TranscriptionProvider):
             async def transcribe(self, request):
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-            
+
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             @property
             def supports_diarization(self) -> bool:
                 return False
-            
+
             @property
             def supports_word_alignments(self) -> bool:
                 return False
-            
+
             @property
             def supported_languages(self) -> set[str]:
                 return {"en"}

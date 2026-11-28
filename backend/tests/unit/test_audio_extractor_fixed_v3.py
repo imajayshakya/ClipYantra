@@ -1,16 +1,17 @@
 """Unit tests for AudioExtractor service (ING-003)."""
 
-import pytest
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock, AsyncMock
+from unittest.mock import AsyncMock, patch
+
+import pytest
 
 from app.services.audio_extractor import (
-    AudioExtractor,
     AudioChunk,
-    ExtractionResult,
+    AudioExtractor,
     ChunkTranscriptionResult,
-    SegmentResult,
+    ExtractionResult,
     MergedSegment,
+    SegmentResult,
 )
 
 

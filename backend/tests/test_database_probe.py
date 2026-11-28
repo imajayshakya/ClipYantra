@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock, patch
 
 from pydantic import SecretStr
-
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings

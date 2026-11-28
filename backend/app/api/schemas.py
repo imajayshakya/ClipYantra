@@ -70,6 +70,11 @@ class SourceResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @property
+    def id(self) -> str:
+        """Alias for source_id for backward compatibility."""
+        return self.source_id
+
 
 class SourceListResponse(BaseModel):
     items: list[SourceResponse]
@@ -113,7 +118,9 @@ class CompleteUploadRequest(BaseModel):
 
 class CompleteUploadResponse(BaseModel):
     source_id: str
+    upload_session_id: str
     status: str
+    rights_declaration: str
     validation_job_id: str | None = None
 
 

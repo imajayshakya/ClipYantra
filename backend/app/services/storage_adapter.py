@@ -1,12 +1,9 @@
 ﻿"""ING-002 Storage adapter abstraction for local filesystem and S3-compatible storage."""
 
+import hashlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, Optional
-import hashlib
-import shutil
-import os
 
 
 class StorageError(Exception):
@@ -18,12 +15,12 @@ class StorageError(Exception):
 class StorageConfig:
     """Configuration for storage adapter."""
     backend: str  # "local" or "s3"
-    local_root: Optional[str] = None
-    s3_endpoint: Optional[str] = None
-    s3_bucket: Optional[str] = None
-    s3_access_key: Optional[str] = None
-    s3_secret_key: Optional[str] = None
-    s3_region: Optional[str] = None
+    local_root: str | None = None
+    s3_endpoint: str | None = None
+    s3_bucket: str | None = None
+    s3_access_key: str | None = None
+    s3_secret_key: str | None = None
+    s3_region: str | None = None
     s3_force_path_style: bool = False
 
 
@@ -183,10 +180,10 @@ class LocalFilesystemAdapter(StorageAdapter):
         """Store a file to local filesystem."""
         target_path = self._resolve_path(storage_key)
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        
+
         # Write file
         target_path.write_bytes(content)
-        
+
         return storage_key
 
     def retrieve_file(self, storage_key: str) -> bytes:
