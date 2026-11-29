@@ -231,7 +231,9 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             # Return existing validation job ID for idempotent request
             return CompleteUploadResponse(
                 source_id=existing_source.id,
+                        upload_session_id=request.upload_session_id,
                 status=existing_source.status,
+                        rights_declaration=request.checksum,  # placeholder - we don't have rights_declaration here
                 validation_job_id=existing_source.validation_job_id,
             )
 
@@ -263,7 +265,6 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         # In a real implementation, this would be queued to Celery
         # For now, we return the validation job ID
         return CompleteUploadResponse(
-return CompleteUploadResponse(
             source_id=source.id,
             upload_session_id=request.upload_session_id,
             status="validating",
@@ -317,7 +318,7 @@ return CompleteUploadResponse(
                 ),
             )
 
-storage_key = f"workspaces/{DEFAULT_WORKSPACE_ID}/sources/{source.id}/original/{uuid4().hex[:8]}"
+        storage_key = f"workspaces/{DEFAULT_WORKSPACE_ID}/sources/{source.id}/original/{uuid4().hex[:8]}"
 
         # Create storage adapter
         storage_config = StorageConfig(backend="local", local_root=STORAGE_ROOT)
