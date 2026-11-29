@@ -1,11 +1,13 @@
 """ClipYantra Custom Exceptions and Handlers."""
 
-from typing import Any, Dict, Optional
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from typing import Any
+
+from fastapi import FastAPI, status
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.requests import Request
 
 
 class ClipYantraException(Exception):
@@ -15,8 +17,8 @@ class ClipYantraException(Exception):
         self,
         message: str,
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ):
         self.message = message
         self.status_code = status_code
@@ -40,7 +42,7 @@ class NotFoundError(ClipYantraException):
 class ValidationError(ClipYantraException):
     """Input validation error."""
 
-    def __init__(self, message: str, field: Optional[str] = None, value: Any = None):
+    def __init__(self, message: str, field: str | None = None, value: Any = None):
         details = {}
         if field:
             details["field"] = field
@@ -91,7 +93,7 @@ class ConflictError(ClipYantraException):
 class RateLimitError(ClipYantraException):
     """Rate limit exceeded exception."""
 
-    def __init__(self, message: str = "Rate limit exceeded", retry_after: Optional[int] = None):
+    def __init__(self, message: str = "Rate limit exceeded", retry_after: int | None = None):
         details = {}
         if retry_after:
             details["retry_after"] = retry_after
@@ -130,7 +132,7 @@ class StorageError(ClipYantraException):
 class MediaProcessingError(ClipYantraException):
     """Media processing error."""
 
-    def __init__(self, operation: str, message: str, file_path: Optional[str] = None):
+    def __init__(self, operation: str, message: str, file_path: str | None = None):
         details = {"operation": operation}
         if file_path:
             details["file_path"] = file_path
@@ -142,8 +144,19 @@ class MediaProcessingError(ClipYantraException):
         )
 
 
-async def clipyantra_exception_handler(request: Request, exc: ClipYantraException) -> JSONResponse:
+async def clipyantra_exception_handler(_: Request, exc: Exception) -> JSONResponse:
     """Handle ClipYantra exceptions."""
+    if not isinstance(exc, ClipYantraException):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Internal server error",
+                    "details": {},
+                },
+            },
+        )
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -152,13 +165,23 @@ async def clipyantra_exception_handler(request: Request, exc: ClipYantraExceptio
                 "message": exc.message,
                 "details": exc.details,
             },
-            "path": str(request.url.path),
         },
     )
 
 
-async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_exception_handler(_: Request, exc: Exception) -> JSONResponse:
     """Handle request validation errors."""
+    if not isinstance(exc, RequestValidationError):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Internal server error",
+                    "details": {},
+                },
+            },
+        )
     errors = []
     for error in exc.errors():
         errors.append({
@@ -179,8 +202,19 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
-async def pydantic_validation_exception_handler(request: Request, exc: ValidationError) -> JSONResponse:
+async def pydantic_validation_exception_handler(_: Request, exc: Exception) -> JSONResponse:
     """Handle Pydantic validation errors."""
+    if not isinstance(exc, PydanticValidationError):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Internal server error",
+                    "details": {},
+                },
+            },
+        )
     errors = []
     for error in exc.errors():
         errors.append({
@@ -197,13 +231,23 @@ async def pydantic_validation_exception_handler(request: Request, exc: Validatio
                 "message": "Data validation failed",
                 "details": {"errors": errors},
             },
-            "path": str(request.url.path),
         },
     )
 
 
-async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+async def sqlalchemy_exception_handler(_: Request, exc: Exception) -> JSONResponse:
     """Handle SQLAlchemy errors."""
+    if not isinstance(exc, SQLAlchemyError):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Internal server error",
+                    "details": {},
+                },
+            },
+        )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -212,7 +256,6 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -
                 "message": "Database operation failed",
                 "details": {"type": exc.__class__.__name__},
             },
-            "path": str(request.url.path),
         },
     )
 

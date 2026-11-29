@@ -1,9 +1,8 @@
 """ClipYantra Database Session Management."""
 
+from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Generator
 
-from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -96,10 +95,10 @@ def get_sync_engine():
     """Get or create synchronous engine for Celery tasks."""
     global _sync_engine
     if _sync_engine is None:
+        from sqlalchemy import create_engine
         database_url = settings.DATABASE_URL
         if database_url is None:
             # Use SQLite for testing
-            from sqlalchemy import create_engine
             _sync_engine = create_engine("sqlite:///:memory:")
         else:
             # Convert async URL to sync
@@ -116,7 +115,7 @@ def get_sync_engine():
     return _sync_engine
 
 
-def get_sync_session_factory():
+def get_sync_session_factory() -> sessionmaker[Session]:
     """Get or create synchronous session factory for Celery tasks."""
     global _sync_session_factory
     if _sync_session_factory is None:
@@ -144,7 +143,9 @@ def get_sync_session() -> Generator[Session, None, None]:
 
 
 # Convenience for Celery tasks
-SessionLocal = get_sync_session_factory
+def SessionLocal() -> Session:
+    """Get a new synchronous database session for Celery tasks."""
+    return get_sync_session_factory()()
 
 
 async def init_db() -> None:

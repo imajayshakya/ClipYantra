@@ -1,16 +1,14 @@
 """Unit tests for FFprobe validator (ING-002 AC1, AC2, AC3)."""
 
+from unittest.mock import AsyncMock, Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, AsyncMock
-from pathlib import Path
 
 from app.services.ffprobe_validator import (
     FFprobeValidator,
-    ValidationResult,
-    UnsupportedFormatError,
     create_validator,
 )
-from app.services.storage_adapter import LocalFilesystemAdapter, StorageConfig
+from app.services.storage_adapter import LocalFilesystemAdapter
 
 
 class TestFFprobeValidator:
@@ -162,9 +160,9 @@ class TestFFprobeValidator:
         """AC1: Validate supported container formats (mp4, mov, mkv, webm, mp3, wav, m4a)."""
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = sample_ffprobe_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is True
             assert result.container == "mp4"
             assert result.duration_ms == 16666  # ~16.666 seconds
@@ -176,9 +174,9 @@ class TestFFprobeValidator:
         """AC1: Validate supported video codecs (h264, hevc, vp9, av1)."""
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = sample_ffprobe_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is True
             assert result.video_codec == "h264"
 
@@ -187,9 +185,9 @@ class TestFFprobeValidator:
         """AC1: Validate supported audio codecs (aac, opus, mp3, pcm_s16le, flac)."""
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = sample_ffprobe_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is True
             assert result.audio_codec == "aac"
 
@@ -214,12 +212,12 @@ class TestFFprobeValidator:
                 "size": "1000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = unsupported_output
-            
+
             result = await validator.validate("/fake/path/test_video.avi")
-            
+
             assert result.is_valid is False
             assert "Unsupported container" in result.error_message
             assert result.validation_status == "rejected"
@@ -245,12 +243,12 @@ class TestFFprobeValidator:
                 "size": "1000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = unsupported_output
-            
+
             result = await validator.validate("/fake/path/test_video.mov")
-            
+
             assert result.is_valid is False
             assert "Unsupported video codec" in result.error_message
 
@@ -282,12 +280,12 @@ class TestFFprobeValidator:
                 "size": "1000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = unsupported_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is False
             assert "Unsupported audio codec" in result.error_message
 
@@ -312,12 +310,12 @@ class TestFFprobeValidator:
                 "size": "1000000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = long_duration_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is False
             assert "exceeds maximum duration" in result.error_message
             assert result.validation_status == "rejected"
@@ -343,12 +341,12 @@ class TestFFprobeValidator:
                 "size": "1000000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = boundary_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is True
             assert result.duration_ms == 7200000
 
@@ -375,12 +373,12 @@ class TestFFprobeValidator:
                 "bit_rate": "192000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = audio_output
-            
+
             result = await validator.validate("/fake/path/test_audio.mp3")
-            
+
             assert result.is_valid is True
             assert result.container == "mp3"
             assert result.audio_codec == "mp3"
@@ -409,12 +407,12 @@ class TestFFprobeValidator:
                 "size": "5000000",
             },
         }
-        
+
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = video_only_output
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is True
             assert result.video_codec == "h264"
             assert result.audio_codec is None
@@ -426,9 +424,9 @@ class TestFFprobeValidator:
         """Handle FFprobe execution failures gracefully."""
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.side_effect = FileNotFoundError("ffprobe not found")
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is False
             assert "FFprobe execution failed" in result.error_message
             assert result.validation_status == "error"
@@ -438,9 +436,9 @@ class TestFFprobeValidator:
         """Handle malformed FFprobe JSON output."""
         with patch.object(validator, '_run_ffprobe', new_callable=AsyncMock) as mock_ffprobe:
             mock_ffprobe.return_value = "not valid json"
-            
+
             result = await validator.validate("/fake/path/test_video.mp4")
-            
+
             assert result.is_valid is False
             assert "Failed to parse FFprobe output" in result.error_message
 
@@ -448,7 +446,7 @@ class TestFFprobeValidator:
         """Test the factory function creates validator with correct config."""
         storage = Mock()
         validator = create_validator(storage=storage)
-        
+
         assert isinstance(validator, FFprobeValidator)
         assert validator.storage == storage
         assert validator.max_duration_ms == 7200000  # 2 hours
@@ -460,26 +458,26 @@ class TestSupportedFormats:
     def test_supported_containers(self):
         """Verify supported container list matches CONTRACT-FREEZE.md §12."""
         validator = FFprobeValidator(storage=Mock())
-        
+
         expected_containers = {"mp4", "mov", "mkv", "webm", "mp3", "wav", "m4a"}
-        assert validator.SUPPORTED_CONTAINERS == expected_containers
+        assert expected_containers == validator.SUPPORTED_CONTAINERS
 
     def test_supported_video_codecs(self):
         """Verify supported video codec list matches CONTRACT-FREEZE.md §12."""
         validator = FFprobeValidator(storage=Mock())
-        
+
         expected_video_codecs = {"h264", "hevc", "vp9", "av1"}
-        assert validator.SUPPORTED_VIDEO_CODECS == expected_video_codecs
+        assert expected_video_codecs == validator.SUPPORTED_VIDEO_CODECS
 
     def test_supported_audio_codecs(self):
         """Verify supported audio codec list matches CONTRACT-FREEZE.md §12."""
         validator = FFprobeValidator(storage=Mock())
-        
+
         expected_audio_codecs = {"aac", "opus", "mp3", "pcm_s16le", "flac"}
-        assert validator.SUPPORTED_AUDIO_CODECS == expected_audio_codecs
+        assert expected_audio_codecs == validator.SUPPORTED_AUDIO_CODECS
 
     def test_max_duration_constant(self):
         """Verify max duration is 2 hours (7200000 ms)."""
         validator = FFprobeValidator(storage=Mock())
-        
+
         assert validator.MAX_DURATION_MS == 7200000

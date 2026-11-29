@@ -3,16 +3,14 @@
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import (
     ConfigurationError,
     Settings,
     normalize_database_url,
-    load_settings,
 )
-
 
 DatabaseStatus = Literal[
     "ready",
@@ -58,10 +56,12 @@ def create_database_engine(settings: Settings) -> Engine:
         raise ConfigurationError("DATABASE_URL is not configured.")
 
     database_url = settings.database_url.get_secret_value()
-    database_url = normalize_database_url(database_url)
+    normalized_url = normalize_database_url(database_url)
+    if normalized_url is None:
+        raise ConfigurationError("DATABASE_URL is not configured after normalization.")
 
     return create_engine(
-        database_url,
+        normalized_url,
         pool_pre_ping=True,
         connect_args={"connect_timeout": 2},
     )

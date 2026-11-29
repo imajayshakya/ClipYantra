@@ -1,15 +1,15 @@
 """Integration tests for ingestion job (ING-002 AC6, AC7, AC8, AC9, AC10)."""
 
-import pytest
-from unittest.mock import Mock, patch, AsyncMock, MagicMock
-from datetime import datetime, timezone
-from uuid import uuid4
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, Mock
 
-from app.services.ingestion_job import IngestionJob, create_ingestion_job
-from app.services.ffprobe_validator import ValidationResult, create_validator
-from app.services.storage_adapter import LocalFilesystemAdapter, StorageConfig
+import pytest
+
+from app.db.models import MediaAsset, SourceRecord, UploadSession
 from app.db.source_repository import SourceRepository
-from app.db.models import SourceRecord, UploadSession, MediaAsset
+from app.services.ffprobe_validator import ValidationResult
+from app.services.ingestion_job import IngestionJob, create_ingestion_job
+from app.services.storage_adapter import LocalFilesystemAdapter
 
 
 class TestIngestionJob:
@@ -52,7 +52,7 @@ class TestIngestionJob:
             status="validating",
             checksum="b" * 64,  # Matches compute_checksum return value in tests
             storage_key="workspaces/workspace-123/sources/source-123/original/abc123",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
     @pytest.fixture
@@ -67,8 +67,8 @@ class TestIngestionJob:
             validation_job_id="job-123",
                 checksum="a" * 64,
                 original_metadata={"description": "Test description"},
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
 
     @pytest.fixture
@@ -227,7 +227,7 @@ class TestIngestionJob:
 
         mock_source_store.update_source_status = Mock()
         mock_source_store.update_upload_session_status = Mock()
-        
+
         # Create a mock media asset for the first run
         mock_asset = MediaAsset(
             id="asset-123",
@@ -246,14 +246,14 @@ class TestIngestionJob:
             audio_channels=2,
             sample_rate=48000,
             validation_status="validated",
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
-        
+
         # First call to create_media_asset returns the mock asset
         mock_source_store.create_media_asset = Mock(return_value=mock_asset)
-        
-        # For idempotency test: first call to get_media_asset_by_source returns None (new), 
+
+        # For idempotency test: first call to get_media_asset_by_source returns None (new),
         # second call returns the existing asset
         call_count = 0
         def mock_get_media_asset_by_source(source_id):
@@ -262,7 +262,7 @@ class TestIngestionJob:
             if call_count == 1:
                 return None  # First run - no existing asset
             return mock_asset  # Second run - return existing asset
-        
+
         mock_source_store.get_media_asset_by_source = Mock(side_effect=mock_get_media_asset_by_source)
 
         # First run

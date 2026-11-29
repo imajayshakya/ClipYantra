@@ -1,12 +1,12 @@
 """Unit tests for CapabilityRegistry (ING-003)."""
 
+from unittest.mock import Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
 
 from app.services.capability_registry import (
     CapabilityRegistry,
     RoutingPolicy,
-    ProviderCapability,
     create_capability_registry,
 )
 
@@ -39,7 +39,7 @@ class TestCapabilityRegistry:
              patch("app.services.capability_registry.DeepgramProvider") as mock_deepgram, \
              patch("app.services.capability_registry.GroqProvider") as mock_groq, \
              patch("app.services.capability_registry.OpenAIProvider") as mock_openai:
-            
+
             # Configure mock providers
             mock_whisperx_instance = Mock()
             mock_whisperx_instance.provider_name = "whisperx"
@@ -48,7 +48,7 @@ class TestCapabilityRegistry:
             mock_whisperx_instance.supports_word_alignments = True
             mock_whisperx_instance.supported_languages = {"en", "es", "hi", "fr", "de"}
             mock_whisperx.return_value = mock_whisperx_instance
-            
+
             mock_deepgram_instance = Mock()
             mock_deepgram_instance.provider_name = "deepgram"
             mock_deepgram_instance.model_id = "nova-2"
@@ -56,7 +56,7 @@ class TestCapabilityRegistry:
             mock_deepgram_instance.supports_word_alignments = True
             mock_deepgram_instance.supported_languages = {"en", "es", "fr", "de", "it", "pt"}
             mock_deepgram.return_value = mock_deepgram_instance
-            
+
             mock_groq_instance = Mock()
             mock_groq_instance.provider_name = "groq"
             mock_groq_instance.model_id = "whisper-large-v3"
@@ -64,7 +64,7 @@ class TestCapabilityRegistry:
             mock_groq_instance.supports_word_alignments = False
             mock_groq_instance.supported_languages = {"en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "zh"}
             mock_groq.return_value = mock_groq_instance
-            
+
             mock_openai_instance = Mock()
             mock_openai_instance.provider_name = "openai"
             mock_openai_instance.model_id = "whisper-1"
@@ -72,7 +72,7 @@ class TestCapabilityRegistry:
             mock_openai_instance.supports_word_alignments = False
             mock_openai_instance.supported_languages = {"en", "es", "fr", "de", "it", "pt", "hi", "ja", "ko", "zh"}
             mock_openai.return_value = mock_openai_instance
-            
+
             registry = CapabilityRegistry(
                 policy=RoutingPolicy.LOCAL_FIRST,
                 whisperx_model="large-v3",
@@ -85,14 +85,14 @@ class TestCapabilityRegistry:
                 openai_model="whisper-1",
                 nvidia_nim_base_url=None,
             )
-            
+
             return registry
 
     def test_registry_initializes_all_providers(self, registry):
         """Test registry initializes all available providers."""
         providers = registry.list_providers()
         provider_names = [p.provider_name for p in providers]
-        
+
         assert "whisperx" in provider_names
         assert "deepgram" in provider_names
         assert "groq" in provider_names
@@ -127,7 +127,7 @@ class TestCapabilityRegistry:
         # All providers support English
         provider = registry.get_transcription_provider(language="en")
         assert "en" in provider.supported_languages
-        
+
         # Test language only some providers support
         provider = registry.get_transcription_provider(language="hi")
         assert "hi" in provider.supported_languages
@@ -152,12 +152,12 @@ class TestCapabilityRegistry:
     def test_routing_policy_cloud_first(self, mock_settings):
         """Test CLOUD_FIRST policy prefers cloud providers."""
         mock_settings.TRANSCRIPTION_ROUTING_POLICY = "cloud_first"
-        
+
         with patch("app.services.capability_registry.WhisperXProvider") as mock_whisperx, \
              patch("app.services.capability_registry.DeepgramProvider") as mock_deepgram, \
              patch("app.services.capability_registry.GroqProvider") as mock_groq, \
              patch("app.services.capability_registry.OpenAIProvider") as mock_openai:
-            
+
             mock_whisperx_instance = Mock()
             mock_whisperx_instance.provider_name = "whisperx"
             mock_whisperx_instance.model_id = "large-v3"
@@ -165,7 +165,7 @@ class TestCapabilityRegistry:
             mock_whisperx_instance.supports_word_alignments = True
             mock_whisperx_instance.supported_languages = {"en"}
             mock_whisperx.return_value = mock_whisperx_instance
-            
+
             mock_deepgram_instance = Mock()
             mock_deepgram_instance.provider_name = "deepgram"
             mock_deepgram_instance.model_id = "nova-2"
@@ -173,7 +173,7 @@ class TestCapabilityRegistry:
             mock_deepgram_instance.supports_word_alignments = True
             mock_deepgram_instance.supported_languages = {"en"}
             mock_deepgram.return_value = mock_deepgram_instance
-            
+
             mock_groq_instance = Mock()
             mock_groq_instance.provider_name = "groq"
             mock_groq_instance.model_id = "whisper-large-v3"
@@ -181,7 +181,7 @@ class TestCapabilityRegistry:
             mock_groq_instance.supports_word_alignments = False
             mock_groq_instance.supported_languages = {"en"}
             mock_groq.return_value = mock_groq_instance
-            
+
             mock_openai_instance = Mock()
             mock_openai_instance.provider_name = "openai"
             mock_openai_instance.model_id = "whisper-1"
@@ -189,9 +189,9 @@ class TestCapabilityRegistry:
             mock_openai_instance.supports_word_alignments = False
             mock_openai_instance.supported_languages = {"en"}
             mock_openai.return_value = mock_openai_instance
-            
+
             registry = create_capability_registry(mock_settings)
-            
+
             # With no special requirements, cloud_first should prefer cloud
             provider = registry.get_transcription_provider()
             assert provider.provider_name != "whisperx"
@@ -199,12 +199,12 @@ class TestCapabilityRegistry:
     def test_routing_policy_fastest(self, mock_settings):
         """Test FASTEST policy prefers lowest latency."""
         mock_settings.TRANSCRIPTION_ROUTING_POLICY = "fastest"
-        
+
         with patch("app.services.capability_registry.WhisperXProvider") as mock_whisperx, \
              patch("app.services.capability_registry.DeepgramProvider") as mock_deepgram, \
              patch("app.services.capability_registry.GroqProvider") as mock_groq, \
              patch("app.services.capability_registry.OpenAIProvider") as mock_openai:
-            
+
             providers = ["whisperx", "deepgram", "groq", "openai"]
             for provider_name, mock in zip(providers, [mock_whisperx, mock_deepgram, mock_groq, mock_openai]):
                 instance = Mock()
@@ -214,9 +214,9 @@ class TestCapabilityRegistry:
                 instance.supports_word_alignments = True
                 instance.supported_languages = {"en"}
                 mock.return_value = instance
-            
+
             registry = create_capability_registry(mock_settings)
-            
+
             # Groq has lowest estimated latency (5000ms/min)
             provider = registry.get_transcription_provider()
             assert provider.provider_name == "groq"
@@ -224,12 +224,12 @@ class TestCapabilityRegistry:
     def test_routing_policy_highest_quality(self, mock_settings):
         """Test HIGHEST_QUALITY policy prefers highest quality score."""
         mock_settings.TRANSCRIPTION_ROUTING_POLICY = "highest_quality"
-        
+
         with patch("app.services.capability_registry.WhisperXProvider") as mock_whisperx, \
              patch("app.services.capability_registry.DeepgramProvider") as mock_deepgram, \
              patch("app.services.capability_registry.GroqProvider") as mock_groq, \
              patch("app.services.capability_registry.OpenAIProvider") as mock_openai:
-            
+
             providers = ["whisperx", "deepgram", "groq", "openai"]
             for provider_name, mock in zip(providers, [mock_whisperx, mock_deepgram, mock_groq, mock_openai]):
                 instance = Mock()
@@ -239,9 +239,9 @@ class TestCapabilityRegistry:
                 instance.supports_word_alignments = True
                 instance.supported_languages = {"en"}
                 mock.return_value = instance
-            
+
             registry = create_capability_registry(mock_settings)
-            
+
             # Deepgram has highest quality score (0.95)
             provider = registry.get_transcription_provider()
             assert provider.provider_name == "deepgram"
@@ -249,12 +249,12 @@ class TestCapabilityRegistry:
     def test_routing_policy_cost_optimized(self, mock_settings):
         """Test COST_OPTIMIZED policy prefers lowest cost."""
         mock_settings.TRANSCRIPTION_ROUTING_POLICY = "cost_optimized"
-        
+
         with patch("app.services.capability_registry.WhisperXProvider") as mock_whisperx, \
              patch("app.services.capability_registry.DeepgramProvider") as mock_deepgram, \
              patch("app.services.capability_registry.GroqProvider") as mock_groq, \
              patch("app.services.capability_registry.OpenAIProvider") as mock_openai:
-            
+
             providers = ["whisperx", "deepgram", "groq", "openai"]
             for provider_name, mock in zip(providers, [mock_whisperx, mock_deepgram, mock_groq, mock_openai]):
                 instance = Mock()
@@ -264,9 +264,9 @@ class TestCapabilityRegistry:
                 instance.supports_word_alignments = True
                 instance.supported_languages = {"en"}
                 mock.return_value = instance
-            
+
             registry = create_capability_registry(mock_settings)
-            
+
             # WhisperX has 0 cost
             provider = registry.get_transcription_provider()
             assert provider.provider_name == "whisperx"
@@ -310,9 +310,9 @@ class TestCreateCapabilityRegistry:
         with patch("app.services.capability_registry.CapabilityRegistry") as mock_registry_class:
             mock_registry = Mock()
             mock_registry_class.return_value = mock_registry
-            
+
             registry = create_capability_registry(mock_settings)
-            
+
             mock_registry_class.assert_called_once()
             call_kwargs = mock_registry_class.call_args.kwargs
             assert call_kwargs["policy"] == "local_first"

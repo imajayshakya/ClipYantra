@@ -1,9 +1,10 @@
 """ClipYantra Structured Logging Configuration."""
 
-import sys
 import logging
 import logging.config
-from typing import Any, Dict
+import sys
+from typing import Any
+
 from pythonjsonlogger import jsonlogger
 
 from app.core.config import settings
@@ -12,14 +13,14 @@ from app.core.config import settings
 class CustomJsonFormatter(jsonlogger.JsonFormatter):
     """Custom JSON formatter with additional fields."""
 
-    def add_fields(self, log_record: Dict[str, Any], record: logging.LogRecord, message_dict: Dict[str, Any]) -> None:
+    def add_fields(self, log_record: dict[str, Any], record: logging.LogRecord, message_dict: dict[str, Any]) -> None:
         super().add_fields(log_record, record, message_dict)
         log_record["service"] = settings.PROJECT_NAME
         log_record["version"] = settings.VERSION
-        log_record["environment"] = settings.ENVIRONMENT
+        log_record["environment"] = settings.APP_ENV
 
 
-def get_logging_config() -> Dict[str, Any]:
+def get_logging_config() -> dict[str, Any]:
     """Get logging configuration dictionary."""
     formatters = {
         "json": {

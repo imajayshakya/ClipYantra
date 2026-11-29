@@ -1,20 +1,21 @@
 """ING-003 Transcription Endpoints."""
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from uuid import UUID
 
-from app.db.session import get_db
 from app.db.models import MediaAsset, SourceRecord, Transcript, TranscriptSegment
+from app.db.session import get_db
 from app.schemas.transcription import (
     TranscribeRequest,
-    TranscriptResponse,
-    TranscriptListResponse,
     TranscriptionJobStatusResponse,
     TranscriptionStatusResponse,
+    TranscriptListResponse,
+    TranscriptResponse,
 )
-from app.services.transcription_job import transcribe_media_asset, retry_failed_transcription
+from app.services.transcription_job import retry_failed_transcription, transcribe_media_asset
 
 router = APIRouter(prefix="/media-assets", tags=["transcription"])
 

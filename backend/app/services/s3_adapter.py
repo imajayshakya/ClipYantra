@@ -1,9 +1,9 @@
 """ING-002 S3-compatible storage adapter for production deployments."""
 
 import hashlib
+from typing import Any, cast
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Optional
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
@@ -27,15 +27,16 @@ class S3Adapter(StorageAdapter):
     def __init__(self, config: StorageConfig):
         if not all([config.s3_endpoint, config.s3_bucket, config.s3_access_key, config.s3_secret_key]):
             raise ValueError("S3 config requires endpoint, bucket, access_key, and secret_key")
-        
+
+        # These are validated as non-None above
         self.config = S3Config(
-            endpoint_url=config.s3_endpoint,
-            bucket=config.s3_bucket,
-            access_key=config.s3_access_key,
-            secret_key=config.s3_secret_key,
+            endpoint_url=config.s3_endpoint,  # type: ignore[arg-type]
+            bucket=config.s3_bucket,  # type: ignore[arg-type]
+            access_key=config.s3_access_key,  # type: ignore[arg-type]
+            secret_key=config.s3_secret_key,  # type: ignore[arg-type]
             region=config.s3_region or "us-east-1",
         )
-        
+
         self.client = boto3.client(
             "s3",
             endpoint_url=self.config.endpoint_url,
@@ -44,7 +45,7 @@ class S3Adapter(StorageAdapter):
             region_name=self.config.region,
             config=Config(signature_version="s3v4"),
         )
-        
+
         # Ensure bucket exists
         self._ensure_bucket()
 
@@ -77,7 +78,7 @@ class S3Adapter(StorageAdapter):
         """Retrieve a file from S3."""
         try:
             response = self.client.get_object(Bucket=self.config.bucket, Key=storage_key)
-            return response['Body'].read()
+            return response['Body'].read()  # type: ignore[no-any-return]
         except ClientError as e:
             if e.response['Error']['Code'] == '404':
                 raise StorageError(f"File not found: {storage_key}")
@@ -115,7 +116,7 @@ class S3Adapter(StorageAdapter):
         """Get file size in bytes."""
         try:
             response = self.client.head_object(Bucket=self.config.bucket, Key=storage_key)
-            return response['ContentLength']
+            return response['ContentLength']  # type: ignore[no-any-return]
         except ClientError as e:
             if e.response["Error"]["Code"] == "404":
                 raise StorageError(f"File not found: {storage_key}")
@@ -134,16 +135,18 @@ class S3Adapter(StorageAdapter):
 
     def get_presigned_upload_url(self, storage_key: str, expires_in: int = 3600) -> str:
         """Get a presigned URL for direct upload to S3."""
-        return self.client.generate_presigned_url(
-                ClientMethod="put_object",
+        url = self.client.generate_presigned_url(
+            ClientMethod="put_object",
             Params={"Bucket": self.config.bucket, "Key": storage_key},
             ExpiresIn=expires_in,
         )
+        return cast(str, url)
 
     def get_presigned_download_url(self, storage_key: str, expires_in: int = 3600) -> str:
         """Get a presigned URL for direct download from S3."""
-        return self.client.generate_presigned_url(
-                ClientMethod="get_object",
+        url = self.client.generate_presigned_url(
+            ClientMethod="get_object",
             Params={"Bucket": self.config.bucket, "Key": storage_key},
             ExpiresIn=expires_in,
         )
+        return cast(str, url)
