@@ -345,7 +345,7 @@ def retry_failed_transcription(self, media_asset_id: str) -> dict:
         media_asset = db.get(MediaAsset, media_asset_id)
         if not media_asset:
             raise ValueError(f"MediaAsset not found: {media_asset_id}")
-
+        
         source_record = db.get(SourceRecord, media_asset.source_id)
         if not source_record:
             raise ValueError("SourceRecord not found")
