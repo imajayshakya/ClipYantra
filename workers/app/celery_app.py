@@ -28,6 +28,7 @@ def create_celery_app() -> Celery:
             "app.tasks.transcription",
             "app.tasks.analysis",
             "app.tasks.rendering",
+                "app.services.scene_detection_job",
         ],
     )
     

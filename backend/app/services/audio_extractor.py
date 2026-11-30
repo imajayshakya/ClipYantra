@@ -1,12 +1,9 @@
 """ING-003 Audio extraction and chunking using FFmpeg."""
 
 import asyncio
-import math
-import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
 
 
 @dataclass(frozen=True)
@@ -24,7 +21,7 @@ class ExtractionResult:
     """Result of audio extraction."""
     audio_path: Path
     duration_ms: int
-    chunks: List[AudioChunk]
+    chunks: list[AudioChunk]
     sample_rate: int
     channels: int
 
@@ -51,7 +48,7 @@ class AudioExtractor:
     async def extract_audio(
         self,
         input_path: Path,
-        output_dir: Optional[Path] = None,
+        output_dir: Path | None = None,
     ) -> ExtractionResult:
         """
         Extract audio from video file to 16kHz mono WAV.
@@ -65,16 +62,16 @@ class AudioExtractor:
         """
         if output_dir is None:
             output_dir = Path(tempfile.mkdtemp(prefix="clipyantra_audio_"))
-        
+
         output_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Get media duration first
         duration_ms = await self._get_duration(input_path)
-        
+
         # Extract full audio to WAV
         audio_filename = f"{input_path.stem}_audio.wav"
         audio_path = output_dir / audio_filename
-        
+
         await self._run_ffmpeg([
             self.ffmpeg_path,
             "-i", str(input_path),
@@ -85,10 +82,10 @@ class AudioExtractor:
             "-y",  # Overwrite
             str(audio_path),
         ])
-        
+
         # Create chunks if needed
         chunks = await self._create_chunks(audio_path, duration_ms, output_dir)
-        
+
         return ExtractionResult(
             audio_path=audio_path,
             duration_ms=duration_ms,
@@ -109,10 +106,10 @@ class AudioExtractor:
             stderr=asyncio.subprocess.PIPE,
         )
         stdout, stderr = await proc.communicate()
-        
+
         if proc.returncode != 0:
             raise RuntimeError(f"ffprobe failed: {stderr.decode()}")
-        
+
         duration_sec = float(stdout.decode().strip())
         return int(duration_sec * 1000)
 
@@ -121,10 +118,10 @@ class AudioExtractor:
         audio_path: Path,
         duration_ms: int,
         output_dir: Path,
-    ) -> List[AudioChunk]:
+    ) -> list[AudioChunk]:
         """Create audio chunks with overlap for long media."""
         chunks = []
-        
+
         if duration_ms <= self.chunk_duration_ms:
             # Short enough - single chunk
             chunks.append(AudioChunk(
@@ -135,22 +132,22 @@ class AudioExtractor:
                 is_overlap=False,
             ))
             return chunks
-        
+
         # Calculate chunk boundaries with overlap
         chunk_starts = []
         pos = 0
         while pos < duration_ms:
             chunk_starts.append(pos)
             pos += self.chunk_duration_ms - self.overlap_ms
-        
+
         # Create chunks using FFmpeg segment
         for i, start_ms in enumerate(chunk_starts):
             end_ms = min(start_ms + self.chunk_duration_ms, duration_ms)
             is_overlap = i > 0  # All except first are overlap chunks
-            
+
             chunk_filename = f"{audio_path.stem}_chunk_{i:03d}.wav"
             chunk_path = output_dir / chunk_filename
-            
+
             # Extract chunk using FFmpeg
             await self._run_ffmpeg([
                 self.ffmpeg_path,
@@ -161,7 +158,7 @@ class AudioExtractor:
                 "-y",
                 str(chunk_path),
             ])
-            
+
             chunks.append(AudioChunk(
                 path=chunk_path,
                 start_ms=start_ms,
@@ -169,10 +166,10 @@ class AudioExtractor:
                 chunk_index=i,
                 is_overlap=is_overlap,
             ))
-        
+
         return chunks
 
-    async def _run_ffmpeg(self, cmd: List[str]) -> None:
+    async def _run_ffmpeg(self, cmd: list[str]) -> None:
         """Run FFmpeg command and raise on failure."""
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -180,7 +177,7 @@ class AudioExtractor:
             stderr=asyncio.subprocess.PIPE,
         )
         stdout, stderr = await proc.communicate()
-        
+
         if proc.returncode != 0:
             raise RuntimeError(
                 f"FFmpeg failed (exit {proc.returncode}): {stderr.decode()}"
@@ -188,8 +185,8 @@ class AudioExtractor:
 
     @staticmethod
     def merge_segments(
-        chunk_results: List["ChunkTranscriptionResult"],
-    ) -> List["MergedSegment"]:
+        chunk_results: list["ChunkTranscriptionResult"],
+    ) -> list["MergedSegment"]:
         """
         Merge transcription results from overlapping chunks.
         
@@ -197,7 +194,7 @@ class AudioExtractor:
         """
         if not chunk_results:
             return []
-        
+
         if len(chunk_results) == 1:
             return [MergedSegment(
                 start_ms=s.start_ms,
@@ -207,20 +204,20 @@ class AudioExtractor:
                 confidence=s.confidence,
                 word_alignments=s.word_alignments,
             ) for s in chunk_results[0].segments]
-        
+
         # Sort all segments by start time
         all_segments = []
         for chunk in chunk_results:
             for seg in chunk.segments:
                 all_segments.append((chunk.chunk_start_ms + seg.start_ms, seg))
-        
+
         all_segments.sort(key=lambda x: x[0])
-        
+
         # Merge with overlap deduplication
-        merged = []
+        merged: list[MergedSegment] = []
         for abs_start, seg in all_segments:
             abs_end = abs_start + (seg.end_ms - seg.start_ms)
-            
+
             # Check for overlap with previous segment
             if merged and abs_start < merged[-1].end_ms:
                 # Overlap detected - keep the one with higher confidence
@@ -245,7 +242,7 @@ class AudioExtractor:
                     confidence=seg.confidence,
                     word_alignments=seg.word_alignments,
                 ))
-        
+
         return merged
 
 
@@ -254,7 +251,7 @@ class ChunkTranscriptionResult:
     """Result from transcribing a single chunk."""
     chunk_start_ms: int
     chunk_end_ms: int
-    segments: List["SegmentResult"]
+    segments: list["SegmentResult"]
 
 
 @dataclass(frozen=True)
@@ -263,9 +260,9 @@ class SegmentResult:
     start_ms: int
     end_ms: int
     text: str
-    speaker: Optional[str] = None
-    confidence: Optional[float] = None
-    word_alignments: Optional[List[dict]] = None
+    speaker: str | None = None
+    confidence: float | None = None
+    word_alignments: list[dict] | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +271,6 @@ class MergedSegment:
     start_ms: int
     end_ms: int
     text: str
-    speaker: Optional[str] = None
-    confidence: Optional[float] = None
-    word_alignments: Optional[List[dict]] = None
+    speaker: str | None = None
+    confidence: float | None = None
+    word_alignments: list[dict] | None = None

@@ -2,11 +2,11 @@
 
 from app.schemas.transcription import (
     TranscribeRequest,
-    TranscriptResponse,
+    TranscriptionJobStatusResponse,
     TranscriptListResponse,
+    TranscriptResponse,
     TranscriptSegmentResponse,
     WordAlignmentResponse,
-    TranscriptionJobStatusResponse,
 )
 
 __all__ = [

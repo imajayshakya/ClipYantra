@@ -1,7 +1,9 @@
 import os
-from alembic import command
+
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
+
+from alembic import command
 
 
 def test_ing001_migration_upgrade_and_downgrade(tmp_path, monkeypatch):
@@ -16,7 +18,7 @@ def test_ing001_migration_upgrade_and_downgrade(tmp_path, monkeypatch):
     backend_dir = os.path.join(os.path.dirname(__file__), "..")
     alembic_ini_path = os.path.join(backend_dir, "alembic.ini")
     alembic_script_location = os.path.join(backend_dir, "alembic")
-    
+
     config = Config(alembic_ini_path)
     config.set_main_option("script_location", alembic_script_location)
     command.upgrade(config, "head")

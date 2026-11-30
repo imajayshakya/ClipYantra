@@ -1,13 +1,9 @@
 """ING-003 Transcription provider abstractions and implementations."""
 
-import asyncio
-import json
-import os
-import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Set, Dict, Any
+from typing import Any
 
 import httpx
 
@@ -16,11 +12,11 @@ import httpx
 class TranscriptionRequest:
     """Request for transcription."""
     audio_path: Path
-    language: Optional[str] = None  # None = auto-detect
+    language: str | None = None  # None = auto-detect
     diarization: bool = False
     word_alignments: bool = False
-    metadata: Dict[str, Any] = None
-    
+    metadata: dict[str, Any] = None  # type: ignore[assignment]
+
     def __post_init__(self):
         if self.metadata is None:
             object.__setattr__(self, 'metadata', {})
@@ -41,11 +37,11 @@ class SegmentResult:
     start_ms: int
     end_ms: int
     text: str
-    speaker: Optional[str] = None
-    confidence: Optional[float] = None
-    word_alignments: Optional[List[WordAlignment]] = None
-    words: Optional[List[WordAlignment]] = None  # alias for word_alignments
-    
+    speaker: str | None = None
+    confidence: float | None = None
+    word_alignments: list[WordAlignment] | None = None
+    words: list[WordAlignment] | None = None  # alias for word_alignments
+
     def __post_init__(self):
         # Maintain backward compatibility - words and word_alignments are the same
         if self.words is not None and self.word_alignments is None:
@@ -62,8 +58,8 @@ class TranscriptionResult:
     """Complete transcription result."""
     full_text: str
     language: str
-    segments: List[SegmentResult]
-    provider_metadata: Dict[str, Any]
+    segments: list[SegmentResult]
+    provider_metadata: dict[str, Any]
 
 
 class TranscriptionProvider(ABC):
@@ -92,7 +88,7 @@ class TranscriptionProvider(ABC):
         return False
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         """Supported language codes (ISO 639-1)."""
         return {"en"}
 
@@ -113,7 +109,7 @@ class TranscriptionProvider(ABC):
             )
 
     @classmethod
-    def validate_capabilities(cls, provider: 'TranscriptionProvider', language: str = None, diarization: bool = False, word_alignments: bool = False) -> None:
+    def validate_capabilities(cls, provider: 'TranscriptionProvider', language: str | None = None, diarization: bool = False, word_alignments: bool = False) -> None:
         """Validate capabilities against a provider instance."""
         if diarization and not provider.supports_diarization:
             raise ValueError(f"{provider.provider_name} does not support diarization")
@@ -133,7 +129,7 @@ class WhisperXProvider(TranscriptionProvider):
         model: str = "large-v3",
         device: str = "auto",
         compute_type: str = "float16",
-        hf_token: Optional[str] = None,
+        hf_token: str | None = None,
     ):
         self._model_name = model
         self._device = device
@@ -158,21 +154,21 @@ class WhisperXProvider(TranscriptionProvider):
         return True
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         return {"en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "ja", "ko", "zh"}
 
     def _load_model(self):
         """Lazy load WhisperX model."""
         if self._model is None:
             try:
-                import whisperx
                 import torch
-                
+                import whisperx
+
                 if self._device == "auto":
                     device = "cuda" if torch.cuda.is_available() else "cpu"
                 else:
                     device = self._device
-                
+
                 self._model = whisperx.load_model(
                     self._model_name,
                     device,
@@ -186,19 +182,22 @@ class WhisperXProvider(TranscriptionProvider):
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
         self.validate_request(request)
         self._load_model()
-        
+
+        if self._model is None:
+            raise RuntimeError("Failed to load WhisperX model")
+
         import whisperx
-        
+
         # Load audio
         audio = whisperx.load_audio(str(request.audio_path))
-        
+
         # Transcribe
         result = self._model.transcribe(
             audio,
             language=request.language,
             batch_size=16,
         )
-        
+
         # Align if requested
         word_alignments = None
         if request.word_alignments:
@@ -217,7 +216,7 @@ class WhisperXProvider(TranscriptionProvider):
                 word_alignments = True
             except Exception:
                 word_alignments = False
-        
+
         # Diarization if requested
         speaker_segments = None
         if request.diarization:
@@ -231,16 +230,16 @@ class WhisperXProvider(TranscriptionProvider):
                 speaker_segments = diarize_segments
             except Exception:
                 pass
-        
+
         # Build segments
         segments = []
         full_text_parts = []
-        
+
         for seg in result.get("segments", []):
             start_ms = int(seg["start"] * 1000)
             end_ms = int(seg["end"] * 1000)
             text = seg["text"].strip()
-            
+
             speaker = seg.get("speaker")
             if speaker_segments is not None and "speaker" not in seg:
                 # Find speaker from diarization
@@ -248,7 +247,7 @@ class WhisperXProvider(TranscriptionProvider):
                     if dseg["start"] <= seg["start"] < dseg["end"]:
                         speaker = dseg["speaker"]
                         break
-            
+
             # Word alignments
             alignments = None
             if word_alignments and "words" in seg:
@@ -261,7 +260,7 @@ class WhisperXProvider(TranscriptionProvider):
                     )
                     for w in seg["words"]
                 ]
-            
+
             segments.append(SegmentResult(
                 start_ms=start_ms,
                 end_ms=end_ms,
@@ -271,9 +270,9 @@ class WhisperXProvider(TranscriptionProvider):
                 word_alignments=alignments,
             ))
             full_text_parts.append(text)
-        
+
         full_text = " ".join(full_text_parts)
-        
+
         return TranscriptionResult(
             full_text=full_text,
             language=result.get("language", request.language or "en"),
@@ -313,39 +312,39 @@ class DeepgramProvider(TranscriptionProvider):
         return True
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         return {"en", "es", "fr", "de", "it", "pt", "nl", "hi", "ja", "ko", "zh"}
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
         self.validate_request(request)
-        
+
         # Read audio file
         with open(request.audio_path, "rb") as f:
             audio_data = f.read()
-        
+
         params = {
             "model": self._model,
             "smart_format": "true",
             "punctuate": "true",
             "utterances": "true",
         }
-        
+
         if request.language:
             params["language"] = request.language
         else:
             params["detect_language"] = "true"
-        
+
         if request.diarization:
             params["diarize"] = "true"
-        
+
         if request.word_alignments:
             params["words"] = "true"
-        
+
         headers = {
             "Authorization": f"Token {self._api_key}",
             "Content-Type": "audio/wav",
         }
-        
+
         async with httpx.AsyncClient(timeout=300.0) as client:
             response = await client.post(
                 self._base_url,
@@ -355,31 +354,31 @@ class DeepgramProvider(TranscriptionProvider):
             )
             response.raise_for_status()
             data = response.json()
-        
+
         # Parse response
         channels = data.get("results", {}).get("channels", [])
         if not channels:
             raise RuntimeError("No transcription results from Deepgram")
-        
+
         channel = channels[0]
         alternatives = channel.get("alternatives", [])
         if not alternatives:
             raise RuntimeError("No alternatives in Deepgram response")
-        
+
         alt = alternatives[0]
         transcript = alt.get("transcript", "")
         words = alt.get("words", [])
         utterances = channel.get("utterances", [])
-        
+
         # Build segments from utterances or words
-        segments = []
+        segments: list[SegmentResult] = []
         if utterances:
             for utt in utterances:
                 start_ms = int(utt["start"] * 1000)
                 end_ms = int(utt["end"] * 1000)
                 text = utt["transcript"].strip()
                 speaker = utt.get("speaker")
-                
+
                 # Find word alignments for this utterance
                 alignments = None
                 if request.word_alignments and words:
@@ -397,7 +396,7 @@ class DeepgramProvider(TranscriptionProvider):
                             )
                             for w in utt_words
                         ]
-                
+
                 segments.append(SegmentResult(
                     start_ms=start_ms,
                     end_ms=end_ms,
@@ -408,11 +407,12 @@ class DeepgramProvider(TranscriptionProvider):
                 ))
         elif words:
             # Fallback: group words into segments
-            current_segment = None
+            current_segment: dict[str, Any] | None = None
+            intermediate_segments: list[dict[str, Any]] = []
             for w in words:
                 if current_segment is None or w["start"] - current_segment["end"] > 2.0:
                     if current_segment:
-                        segments.append(current_segment)
+                        intermediate_segments.append(current_segment)
                     current_segment = {
                         "start": w["start"],
                         "end": w["end"],
@@ -421,13 +421,13 @@ class DeepgramProvider(TranscriptionProvider):
                 else:
                     current_segment["end"] = w["end"]
                     current_segment["words"].append(w)
-            
+
             if current_segment:
-                segments.append(current_segment)
-            
+                intermediate_segments.append(current_segment)
+
             # Convert to SegmentResult
-            final_segments = []
-            for seg in segments:
+            final_segments: list[SegmentResult] = []
+            for seg in intermediate_segments:
                 alignments = None
                 if request.word_alignments:
                     alignments = [
@@ -447,7 +447,7 @@ class DeepgramProvider(TranscriptionProvider):
                     word_alignments=alignments,
                 ))
             segments = final_segments
-        
+
         return TranscriptionResult(
             full_text=transcript,
             language=data.get("results", {}).get("channels", [{}])[0].get("detected_language", "en"),
@@ -486,12 +486,12 @@ class GroqProvider(TranscriptionProvider):
         return False
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         return {"en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "ja", "ko", "zh", "ar", "hi"}
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
         self.validate_request(request)
-        
+
         with open(request.audio_path, "rb") as f:
             files = {"file": (request.audio_path.name, f, "audio/wav")}
             data = {
@@ -500,9 +500,9 @@ class GroqProvider(TranscriptionProvider):
             }
             if request.language:
                 data["language"] = request.language
-            
+
             headers = {"Authorization": f"Bearer {self._api_key}"}
-            
+
             async with httpx.AsyncClient(timeout=300.0) as client:
                 response = await client.post(
                     self._base_url,
@@ -512,7 +512,7 @@ class GroqProvider(TranscriptionProvider):
                 )
                 response.raise_for_status()
                 result = response.json()
-        
+
         # Parse verbose_json response
         segments = []
         for seg in result.get("segments", []):
@@ -522,7 +522,7 @@ class GroqProvider(TranscriptionProvider):
                 text=seg["text"].strip(),
                 confidence=seg.get("avg_logprob"),
             ))
-        
+
         return TranscriptionResult(
             full_text=result.get("text", ""),
             language=result.get("language", request.language or "en"),
@@ -560,12 +560,12 @@ class OpenAIProvider(TranscriptionProvider):
             return True
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         return {"en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "ja", "ko", "zh", "ar", "hi"}
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
         self.validate_request(request)
-        
+
         with open(request.audio_path, "rb") as f:
             files = {"file": (request.audio_path.name, f, "audio/wav")}
             data = {
@@ -574,9 +574,9 @@ class OpenAIProvider(TranscriptionProvider):
             }
             if request.language:
                 data["language"] = request.language
-            
+
             headers = {"Authorization": f"Bearer {self._api_key}"}
-            
+
             async with httpx.AsyncClient(timeout=300.0) as client:
                 response = await client.post(
                     self._base_url,
@@ -586,7 +586,7 @@ class OpenAIProvider(TranscriptionProvider):
                 )
                 response.raise_for_status()
                 result = response.json()
-        
+
         # Parse verbose_json response
         segments = []
         for seg in result.get("segments", []):
@@ -596,7 +596,7 @@ class OpenAIProvider(TranscriptionProvider):
                 text=seg["text"].strip(),
                 confidence=seg.get("avg_logprob"),
             ))
-        
+
         return TranscriptionResult(
             full_text=result.get("text", ""),
             language=result.get("language", request.language or "en"),
@@ -614,7 +614,7 @@ class NvidiaNimProvider(TranscriptionProvider):
         self,
         base_url: str,
         model: str = "parakeet-rnnt-1.1b",
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
     ):
         self._base_url = base_url.rstrip("/")
         self._model = model
@@ -637,12 +637,12 @@ class NvidiaNimProvider(TranscriptionProvider):
         return True  # Parakeet supports word timestamps
 
     @property
-    def supported_languages(self) -> Set[str]:
+    def supported_languages(self) -> set[str]:
         return {"en", "es", "fr", "de", "zh", "ja", "ko"}
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
         self.validate_request(request)
-        
+
         with open(request.audio_path, "rb") as f:
             files = {"file": (request.audio_path.name, f, "audio/wav")}
             data = {
@@ -652,11 +652,11 @@ class NvidiaNimProvider(TranscriptionProvider):
                 data["language"] = request.language
             if request.word_alignments:
                 data["timestamp_granularities"] = "word"
-            
+
             headers = {}
             if self._api_key:
                 headers["Authorization"] = f"Bearer {self._api_key}"
-            
+
             async with httpx.AsyncClient(timeout=300.0) as client:
                 response = await client.post(
                     f"{self._base_url}/v1/audio/transcriptions",
@@ -666,7 +666,7 @@ class NvidiaNimProvider(TranscriptionProvider):
                 )
                 response.raise_for_status()
                 result = response.json()
-        
+
         # Parse response (OpenAI-compatible format)
         segments = []
         for seg in result.get("segments", []):
@@ -681,7 +681,7 @@ class NvidiaNimProvider(TranscriptionProvider):
                     )
                     for w in seg["words"]
                 ]
-            
+
             segments.append(SegmentResult(
                 start_ms=int(seg["start"] * 1000),
                 end_ms=int(seg["end"] * 1000),
@@ -689,7 +689,7 @@ class NvidiaNimProvider(TranscriptionProvider):
                 confidence=seg.get("avg_logprob"),
                 word_alignments=alignments,
             ))
-        
+
         return TranscriptionResult(
             full_text=result.get("text", ""),
             language=result.get("language", request.language or "en"),

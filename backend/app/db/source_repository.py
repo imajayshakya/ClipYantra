@@ -3,7 +3,10 @@
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -15,7 +18,7 @@ from app.api.schemas import (
     SourceType,
     UploadSessionCreateRequest,
 )
-from app.db.models import MediaAsset, SourceRecord, SourceRights, UploadSession
+from app.db.models import MediaAsset, Scene, SourceRecord, SourceRights, UploadSession
 
 
 class IdempotencyConflictError(RuntimeError):
@@ -107,6 +110,7 @@ class SourceRepository:
                     status="pending_upload",
                     idempotency_key=idempotency_key,
                     payload_fingerprint=fingerprint,
+                                    checksum=request.checksum,
                 )
                 source.upload_sessions = [upload_session]
 
@@ -137,7 +141,7 @@ class SourceRepository:
 
     @staticmethod
     def _find_existing(
-        session,
+            session: "Session",
         workspace_id: str,
         idempotency_key: str,
     ) -> UploadSession | None:
@@ -150,7 +154,7 @@ class SourceRepository:
 
     def _replay(
         self,
-        session,
+            session: "Session",
         existing: UploadSession,
         fingerprint: str,
     ) -> UploadSessionCreationResult:
@@ -267,12 +271,13 @@ class SourceRepository:
         """Get upload session by ID."""
         try:
             with self._session_factory() as session:
-                return session.scalar(
+                    result: UploadSession | None = session.scalar(
                     select(UploadSession).where(
                         UploadSession.workspace_id == workspace_id,
                         UploadSession.id == session_id,
                 )
                 )
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -331,11 +336,56 @@ class SourceRepository:
                 "Source store is unavailable."
             ) from exc
 
+    def get_source_by_idempotency_key(
+        self,
+        workspace_id: str,
+        idempotency_key: str,
+    ) -> SourceRecord | None:
+        """Get source record by completion idempotency key."""
+        try:
+            with self._session_factory() as session:
+                return session.scalar(
+                    select(SourceRecord).where(
+                        SourceRecord.workspace_id == workspace_id,
+                        SourceRecord.completion_idempotency_key == idempotency_key,
+                    )
+                )
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def update_source_completion_idempotency(
+        self,
+        workspace_id: str,
+        source_id: str,
+        idempotency_key: str,
+    ) -> bool:
+        """Store completion idempotency key on source record."""
+        try:
+            with self._session_factory() as session:
+                source = session.scalar(
+                    select(SourceRecord).where(
+                        SourceRecord.workspace_id == workspace_id,
+                        SourceRecord.id == source_id,
+                    )
+                )
+                if source is None:
+                    return False
+                source.completion_idempotency_key = idempotency_key
+                session.commit()
+                return True
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
     def get_media_asset(self, media_asset_id: str) -> MediaAsset | None:
         """Get media asset by ID."""
         try:
             with self._session_factory() as session:
-                return session.get(MediaAsset, media_asset_id)
+                    result: MediaAsset | None = session.get(MediaAsset, media_asset_id)
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -345,9 +395,10 @@ class SourceRepository:
         """Get media asset by source ID."""
         try:
             with self._session_factory() as session:
-                return session.scalar(
+                    result: MediaAsset | None = session.scalar(
                     select(MediaAsset).where(MediaAsset.source_id == source_id)
                 )
+                    return result
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."
@@ -367,6 +418,118 @@ class SourceRepository:
                     ) from exc
                 session.refresh(media_asset)
                 return media_asset
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    # ING-004: Scene repository methods
+
+    def create_scene(self, scene: Scene) -> Scene:
+        """Create a new scene record."""
+        try:
+            with self._session_factory() as session:
+                session.add(scene)
+                try:
+                    session.commit()
+                except IntegrityError as exc:
+                    session.rollback()
+                    raise SourceStoreUnavailableError(
+                        "Scene already exists."
+                    ) from exc
+                session.refresh(scene)
+                return scene
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def get_scene(self, scene_id: str) -> Scene | None:
+        """Get scene by ID."""
+        try:
+            with self._session_factory() as session:
+                result: Scene | None = session.get(Scene, scene_id)
+                return result
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def list_scenes(
+        self,
+        media_asset_id: str,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[Scene], int]:
+        """List scenes for a media asset with pagination."""
+        try:
+            with self._session_factory() as session:
+                from sqlalchemy import func
+                # Get total count
+                total = session.scalar(
+                    select(func.count(Scene.id))
+                    .where(Scene.media_asset_id == media_asset_id)
+                )
+                # Get paginated results
+                offset = (page - 1) * page_size
+                scenes = session.scalars(
+                    select(Scene)
+                    .where(Scene.media_asset_id == media_asset_id)
+                    .order_by(Scene.start_ms)
+                    .offset(offset)
+                    .limit(page_size)
+                ).all()
+                return list(scenes), total or 0
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def update_scene_keyframe(
+        self,
+        scene_id: str,
+        keyframe_asset_id: str,
+    ) -> bool:
+        """Update scene keyframe asset ID."""
+        try:
+            with self._session_factory() as session:
+                scene = session.get(Scene, scene_id)
+                if scene is None:
+                    return False
+                scene.keyframe_asset_id = keyframe_asset_id
+                session.commit()
+                return True
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def delete_scenes_for_media_asset(self, media_asset_id: str) -> int:
+        """Delete all scenes for a media asset. Returns count of deleted scenes."""
+        try:
+            with self._session_factory() as session:
+                from sqlalchemy import delete
+                result = session.execute(
+                    delete(Scene).where(Scene.media_asset_id == media_asset_id)
+                )
+                session.commit()
+                return result.rowcount or 0
+        except SQLAlchemyError as exc:
+            raise SourceStoreUnavailableError(
+                "Source store is unavailable."
+            ) from exc
+
+    def get_scenes_by_detection_job(self, detection_job_id: str) -> list[Scene]:
+        """Get all scenes for a detection job."""
+        try:
+            with self._session_factory() as session:
+                return list(
+                    session.scalars(
+                        select(Scene)
+                        .where(Scene.detection_job_id == detection_job_id)
+                        .order_by(Scene.start_ms)
+                    ).all()
+                )
         except SQLAlchemyError as exc:
             raise SourceStoreUnavailableError(
                 "Source store is unavailable."

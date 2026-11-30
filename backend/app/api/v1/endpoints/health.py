@@ -1,7 +1,8 @@
 """ClipYantra Health Check Endpoints."""
 
 from dataclasses import dataclass
-from typing import Any, Dict, Literal, Optional
+from typing import Any
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,10 +14,10 @@ from app.schemas.common import HealthResponse
 router = APIRouter()
 
 # Database probe will be injected via app state
-_db_probe: Optional[Any] = None
+_db_probe: Any | None = None
 
 
-def set_database_probe(probe: Optional[Any]) -> None:
+def set_database_probe(probe: Any | None) -> None:
     """Set the database probe for health checks."""
     global _db_probe
     _db_probe = probe
@@ -25,7 +26,7 @@ def set_database_probe(probe: Optional[Any]) -> None:
 @dataclass
 class ComponentStatus:
     status: str
-    detail: Optional[str] = None
+    detail: str | None = None
 
 
 @router.get(
@@ -45,20 +46,20 @@ async def liveness_check() -> HealthResponse:
 
 @router.get(
     "/ready",
-    response_model=Dict[str, Any],
+    response_model=dict[str, Any],
     summary="Readiness check",
     description="Check if the service is ready to accept traffic",
 )
 async def readiness_check(
     response: Response,
-    db: Optional[AsyncSession] = Depends(get_db),
-) -> Dict[str, Any]:
+    db: AsyncSession | None = Depends(get_db),
+) -> dict[str, Any]:
     """Readiness check for Kubernetes/load balancers with component status."""
-    
+
     # Check database
     db_status = "not_configured"
     db_detail = None
-    
+
     if _db_probe is not None:
         result = _db_probe.check()
         db_status = result.status
@@ -71,21 +72,21 @@ async def readiness_check(
         except Exception:
             db_status = "unavailable"
             db_detail = "database_unreachable"
-    
+
     components = {
         "database": {"status": db_status, **({"detail": db_detail} if db_detail else {})},
         "redis": {"status": "not_configured"},
         "object_storage": {"status": "not_configured"},
         "worker": {"status": "not_configured"},
     }
-    
+
     # Determine overall status
     overall_status = "ready"
     status_code = 200
     if db_status != "ready":
         overall_status = "degraded"
         status_code = 503
-    
+
     response.status_code = status_code
     return {
         "status": overall_status,

@@ -1,10 +1,10 @@
 """ClipYantra Base Repository Classes."""
 
-from abc import ABC, abstractmethod
-from typing import Any, Generic, List, Optional, TypeVar
+from abc import ABC
+from typing import Any, Generic, TypeVar
 from uuid import UUID
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import BaseModel
@@ -27,14 +27,14 @@ class BaseRepository(ABC, Generic[ModelType]):
         await self.session.refresh(instance)
         return instance
 
-    async def get_by_id(self, id: UUID) -> Optional[ModelType]:
+    async def get_by_id(self, id: UUID) -> ModelType | None:
         """Get entity by ID."""
         result = await self.session.execute(
             select(self.model).where(self.model.id == id)
         )
         return result.scalar_one_or_none()
 
-    async def update(self, id: UUID, **kwargs: Any) -> Optional[ModelType]:
+    async def update(self, id: UUID, **kwargs: Any) -> ModelType | None:
         """Update entity by ID."""
         instance = await self.get_by_id(id)
         if instance is None:
@@ -59,9 +59,9 @@ class BaseRepository(ABC, Generic[ModelType]):
         *,
         skip: int = 0,
         limit: int = 20,
-        filters: Optional[dict[str, Any]] = None,
-        order_by: Optional[str] = None,
-    ) -> List[ModelType]:
+        filters: dict[str, Any] | None = None,
+        order_by: str | None = None,
+    ) -> list[ModelType]:
         """List entities with pagination and filtering."""
         query = select(self.model)
 
@@ -79,7 +79,7 @@ class BaseRepository(ABC, Generic[ModelType]):
         result = await self.session.execute(query)
         return list(result.scalars().all())
 
-    async def count(self, filters: Optional[dict[str, Any]] = None) -> int:
+    async def count(self, filters: dict[str, Any] | None = None) -> int:
         """Count entities with filtering."""
         query = select(func.count(self.model.id))
 
@@ -102,7 +102,7 @@ class BaseRepository(ABC, Generic[ModelType]):
 class RepositoryError(Exception):
     """Base repository exception."""
 
-    def __init__(self, message: str, code: str = "REPOSITORY_ERROR", details: Optional[dict[str, Any]] = None):
+    def __init__(self, message: str, code: str = "REPOSITORY_ERROR", details: dict[str, Any] | None = None):
         self.message = message
         self.code = code
         self.details = details or {}

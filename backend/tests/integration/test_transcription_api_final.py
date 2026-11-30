@@ -1,17 +1,16 @@
 """Integration tests for Transcription API endpoints (ING-003)."""
 
-import pytest
-from unittest.mock import Mock, patch, AsyncMock
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
-from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.main import create_app
 from app.db.models import MediaAsset, SourceRecord, Transcript, TranscriptSegment
 from app.db.session import get_db
-from app.schemas.transcription import TranscribeRequest
+from app.main import create_app
 
 
 class TestTranscriptionAPI:
@@ -64,8 +63,8 @@ class TestTranscriptionAPI:
             width=1920,
             height=1080,
             validation_status="ready",
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
 
     @pytest.fixture
@@ -77,8 +76,8 @@ class TestTranscriptionAPI:
             source_type="upload",
             status="ready",
             workspace_id="test_workspace",
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
 
     @pytest.fixture
@@ -96,8 +95,8 @@ class TestTranscriptionAPI:
             status="completed",
             version=1,
             validation_error=None,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
 
     @pytest.fixture
@@ -113,7 +112,7 @@ class TestTranscriptionAPI:
                 confidence=0.95,
                 speaker="SPEAKER_00",
                 word_alignments=[],
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             ),
             TranscriptSegment(
                 id=str(uuid4()),
@@ -124,7 +123,7 @@ class TestTranscriptionAPI:
                 confidence=0.92,
                 speaker="SPEAKER_01",
                 word_alignments=[],
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             ),
         ]
 

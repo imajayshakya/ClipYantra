@@ -1,20 +1,20 @@
 """Unit tests for TranscriptionProvider implementations (ING-003)."""
 
-import pytest
-from pathlib import Path
-from unittest.mock import Mock, patch, AsyncMock
 import inspect
+from pathlib import Path
+
+import pytest
 
 from app.services.transcription_provider import (
-    TranscriptionProvider,
-    WhisperXProvider,
     DeepgramProvider,
     GroqProvider,
-    OpenAIProvider,
     NvidiaNimProvider,
+    OpenAIProvider,
+    SegmentResult,
+    TranscriptionProvider,
     TranscriptionRequest,
     TranscriptionResult,
-    SegmentResult,
+    WhisperXProvider,
     WordAlignment,
 )
 
@@ -28,14 +28,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test-provider"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.provider_name == "test-provider"
         assert provider.model_id == "test-model"
@@ -46,14 +46,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supports_diarization is False
 
@@ -63,14 +63,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supports_word_alignments is False
 
@@ -80,14 +80,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         assert provider.supported_languages == {"en"}
 
@@ -97,14 +97,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -120,14 +120,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -143,14 +143,14 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         request = TranscriptionRequest(
             audio_path=Path("/tmp/audio.wav"),
@@ -169,40 +169,40 @@ class TestTranscriptionProviderBase:
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         # Should not raise for supported language
         TranscriptionProvider.validate_capabilities(provider, language="en", diarization=False)
-        
+
         # Should raise for unsupported language
         with pytest.raises(ValueError, match="does not support language"):
             TranscriptionProvider.validate_capabilities(provider, language="xx", diarization=False)
-        
+
         # Should raise for unsupported diarization
         with pytest.raises(ValueError, match="does not support diarization"):
             TranscriptionProvider.validate_capabilities(provider, language="en", diarization=True)
-            
+
     def test_validate_capabilities_word_alignments(self):
         """Test validate_capabilities for word_alignments."""
         class TestProvider(TranscriptionProvider):
             @property
             def provider_name(self) -> str:
                 return "test"
-            
+
             @property
             def model_id(self) -> str:
                 return "test-model"
-            
+
             async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
                 return TranscriptionResult(full_text="", language="en", segments=[], provider_metadata={})
-        
+
         provider = TestProvider()
         # Default supports_word_alignments is False, so this should raise
         with pytest.raises(ValueError, match="does not support word_alignments"):
@@ -281,7 +281,7 @@ class TestDeepgramProvider:
             audio_path=Path("/tmp/audio.wav"),
             language="en",
         )
-        # The actual API call will fail because the file doesn't exist, 
+        # The actual API call will fail because the file doesn't exist,
         # but we're testing the API key validation in __init__
         # This test just verifies the provider can be created
         assert provider._api_key == "valid-key"
@@ -426,7 +426,7 @@ class TestNvidiaNimProvider:
         # NVIDIA NIM base implementation doesn't support diarization
         with pytest.raises(ValueError, match="does not support diarization"):
             TranscriptionProvider.validate_capabilities(provider, language="en", diarization=True)
-        
+
         # Test unsupported language
         with pytest.raises(ValueError, match="does not support language"):
             TranscriptionProvider.validate_capabilities(provider, language="xx", diarization=False)
