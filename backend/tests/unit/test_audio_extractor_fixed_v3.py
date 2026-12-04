@@ -101,10 +101,9 @@ class TestAudioExtractor:
 
     @pytest.mark.asyncio
     async def test_extract_audio_missing_file_raises(self, extractor):
-        """Test extraction raises RuntimeError for missing media (via ffprobe)."""
-        with patch.object(extractor, '_get_duration', side_effect=RuntimeError("ffprobe failed: file not found")):
-            with pytest.raises(RuntimeError, match="ffprobe failed"):
-                await extractor.extract_audio("/nonexistent/video.mp4", Path("/tmp/output"))
+        """Test extraction raises FileNotFoundError for missing media."""
+        with pytest.raises(FileNotFoundError):
+            await extractor.extract_audio("/nonexistent/video.mp4", Path("/tmp/output"))
 
     @pytest.mark.asyncio
     async def test_extract_audio_ffprobe_failure_raises(self, extractor, tmp_path):

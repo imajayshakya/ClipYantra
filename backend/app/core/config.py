@@ -3,7 +3,7 @@
 import re
 from functools import lru_cache
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,8 +58,21 @@ class Settings(BaseSettings):
         description="Secret key for JWT tokens",
     )
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    access_token_expire_minutes: int = Field(default=30, gt=0, le=60)
     refresh_token_expire_days: int = 7
+    auth_token_issuer: str = "clipyantra-local"
+    auth_token_audience: str = "clipyantra-api"
+    bootstrap_owner_email: str | None = None
+    bootstrap_owner_password: str | None = None
+
+    @model_validator(mode="after")
+    def validate_authentication_configuration(self) -> "Settings":
+        if self.app_env.lower() == "production":
+            if self.secret_key == "your-secret-key-change-in-production" or len(self.secret_key) < 32:
+                raise ValueError("Production authentication requires a non-default secret of at least 32 characters")
+            if self.bootstrap_owner_email or self.bootstrap_owner_password:
+                raise ValueError("Development owner bootstrap is forbidden in production")
+        return self
 
     # Storage
     storage_backend: str = Field(
@@ -147,6 +160,30 @@ class Settings(BaseSettings):
         ge=50,
         le=100,
         description="Default keyframe quality (50-100)",
+    )
+    keyframe_url_ttl_seconds: int = Field(default=300, ge=1)
+    keyframe_signing_key: SecretStr | None = None
+
+    # FFmpeg subprocess resource limits (ING-004 §8; CR-ING-004-STORAGE v1)
+    ffmpeg_detection_timeout_seconds: int = Field(
+        default=300,
+        ge=1,
+        description="Timeout for the ffmpeg scene-detection subprocess",
+    )
+    ffmpeg_keyframe_timeout_seconds: int = Field(
+        default=60,
+        ge=1,
+        description="Timeout for the ffmpeg keyframe-extraction subprocess",
+    )
+    ffmpeg_probe_timeout_seconds: int = Field(
+        default=30,
+        ge=1,
+        description="Timeout for ffprobe metadata subprocesses",
+    )
+    ffmpeg_memory_limit_mb: int = Field(
+        default=2048,
+        ge=1,
+        description="POSIX RLIMIT_AS ceiling per ffmpeg/ffprobe subprocess (no-op on Windows)",
     )
 
     # Logging
@@ -420,6 +457,27 @@ class Settings(BaseSettings):
     @property
     def KEYFRAME_DEFAULT_QUALITY(self) -> int:
         return self.keyframe_default_quality
+
+    @property
+    def KEYFRAME_URL_TTL_SECONDS(self) -> int:
+        return self.keyframe_url_ttl_seconds
+
+    # FFmpeg subprocess limit properties (ING-004 §8)
+    @property
+    def FFMPEG_DETECTION_TIMEOUT_SECONDS(self) -> int:
+        return self.ffmpeg_detection_timeout_seconds
+
+    @property
+    def FFMPEG_KEYFRAME_TIMEOUT_SECONDS(self) -> int:
+        return self.ffmpeg_keyframe_timeout_seconds
+
+    @property
+    def FFMPEG_PROBE_TIMEOUT_SECONDS(self) -> int:
+        return self.ffmpeg_probe_timeout_seconds
+
+    @property
+    def FFMPEG_MEMORY_LIMIT_MB(self) -> int:
+        return self.ffmpeg_memory_limit_mb
 
     @property
     def ENVIRONMENT(self) -> str:

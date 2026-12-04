@@ -63,6 +63,21 @@ Use `docs/design/` as the design source of truth. Do not invent screens or styli
 
 Approval must be explicit in the current conversation. A draft, prompt run, status report or silence is not approval.
 
+## Deployment Engineer Agent
+
+A specialized agent for all code, infrastructure, and media artifact deployment. Supports:
+- **Azure azd** deployments using the approved workflow
+- **Docker** container builds and pushes (backend, workers, frontend)
+- **Kubernetes (AKS)** manifest deployment via `kubectl apply`
+- **Terraform/Bicep** infrastructure provisioning from approved specs
+- **Alembic** database migrations
+- **Celery worker** startup and configuration
+- **FFmpeg/FFprobe** validation and resource limit verification
+
+**Requirements**: Respects all phase gates; requires `APPROVE RELEASE v1` for production deployments. Blocked on ING-004 until authenticated workspace ownership evidence is provided.
+
+*See `.github/agents/DeploymentEngineer.md` for full specification.*
+
 ## Placeholder scaffold status
 
 The repository currently contains documentation, approved skills and a placeholder-only application structure. Placeholder scaffold rules:
@@ -81,6 +96,8 @@ The repository currently contains documentation, approved skills and a placehold
 - Root agent instructions: `AGENTS.md`
 - File-scoped instructions: `.github/instructions/`
 - Custom agents: `.github/agents/`
+  - `DeploymentEngineer.md` — Handles azd, Docker, K8s, Terraform/Bicep, Alembic, Celery, FFmpeg deployments
+  - `Technicalmanager.md.agent.md` — Master coordinator and project orchestrator
 - Skills: `.github/skills/<skill-name>/SKILL.md`
 - Reusable prompts: `.github/prompts/*.prompt.md`
 

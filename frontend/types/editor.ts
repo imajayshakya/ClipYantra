@@ -408,6 +408,28 @@ export interface VersionChange {
   newValue?: unknown;
 }
 
+export interface ProjectSettings {
+  id: string;
+  projectId: string;
+  name: string;
+  description?: string;
+  aspectRatio: '16:9' | '9:16' | '1:1' | '4:3' | '21:9';
+  frameRate: number;
+  resolution: '720p' | '1080p' | '4k';
+  duration: number;
+  backgroundColor: string;
+  enableRippleEdit: boolean;
+  enableSnap: boolean;
+  snapThreshold: number;
+  audioChannels: number;
+  audioSampleRate: number;
+  videoCodec: string;
+  audioCodec: string;
+  bitrate: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProjectSnapshot {
   tracks: TimelineTrack[];
   settings: ProjectSettings;

@@ -18,7 +18,115 @@
 | 09 Design approval | **APPROVED** | `docs/design/10-DESIGN-DECISIONS.md`, `docs/design/11-FULL-DESIGN-APPROVAL.md`, `docs/design/00-DESIGN-OVERVIEW.md` | **APPROVE DESIGN v1** ✓ |
 | 10 Contracts freeze | **APPROVED** | `docs/03-DATA-MODEL.md`, `docs/04-API-CONTRACTS.md`, `docs/contracts/CONTRACT-FREEZE.md` | **APPROVE CONTRACTS v1** ✓ |
 | 11 Placeholder scaffold | **COMPLETE** - placeholder-only structure | Approved contract/design skeleton; no business behavior or dependencies; Python compile check passed | `APPROVE SCAFFOLD v1` ✓ |
-| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** | 246 backend tests pass; ING-001/002/003 all tests pass; 239 total tests (ING-003: 11 API + 48 provider); all acceptance criteria verified | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓ |
+| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** / **ING-004 IN PROGRESS** | ING-001: 29 tests pass; ING-002: 246 tests pass; ING-003: 239 tests pass; ING-004: Scene model + repository + config + migration done | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓; `APPROVE SLICE ING-004` ✓; `APPROVE SLICE PROC-001` ✓ |
+
+## 2026-11-29 verification checkpoint
+
+The phase 12 row above records the earlier implementation checkpoint. ING-004 implementation commit `20104ab` and upload-completion fix `6938f5a` are both in merge `3e7b6c4` (#5). A merge is not ING-004 acceptance. Previous test totals are historical, not checks of this merge. The current frontend type-check and test entry points failed; see [open defects](DEFECT-LOG.md). No new approval is recorded.
+
+### DEF-UI-003 — accepted, 2026-11-29
+
+The product owner accepted the library list repair. The focused component regression passed and the library page had no remaining type diagnostics. Independent accessibility review was source-only. The full frontend type-check remains blocked (28 diagnostics on the shared install); neither ING-004 nor release status changes. See the [approval log](APPROVAL-LOG.md).
+
+### DEF-UI-004 — accepted, 2026-11-29
+
+The product owner accepted the type-only card preview repair. Both card diagnostics cleared, with identical emitted JavaScript. The full frontend type-check remains blocked by 26 unrelated diagnostics on the shared install. See [retest evidence](DEFECT-LOG.md).
+
+### ING-004-R1 — approved; BLOCKED at the prerequisite check (2026-11-29)
+
+A disposable database upgraded through all four canonical revisions lacks the required job and outbox tables. No durable outbox dispatcher was identified in tracked backend or worker code. Per the approved stop condition, no R1 implementation began. AC-ING-004-008 still fails pre-worker replay; post-success replay is not verified. See [evidence](CHANGELOG-DEV.md).
+
+### JOB-001 — ACCEPTED, 2026-11-29
+
+The product owner accepted the foundation after 22 focused checks passed. See the [acceptance record](APPROVAL-LOG.md) and [commands and limits](CHANGELOG-DEV.md). ING-004-R1 is eligible to resume; its implementation and scene replay verification remain outstanding. No release is authorized.
+
+### ING-004-R1 — ACCEPTED, 2026-11-29
+
+The product owner [accepted this repair](APPROVAL-LOG.md) only.
+
+Verified the durable submission receipt and replay without duplicate scenes (AC-ING-004-001/008); see [evidence and exclusions](CHANGELOG-DEV.md). The parent ING-004 slice is not accepted.
+
+### ING-004 keyframe persistence — BLOCKED, 2026-11-29
+
+AC-ING-004-006 failed an isolated worker-to-API verification: the stored image had no database asset link and both scene reads returned null URLs. See [DEF-ING-004-006](DEFECT-LOG.md). This does not reopen the accepted R1 job replay repair.
+
+### ING-004-R2 — ACCEPTED, 2026-11-29
+
+The product owner [accepted the local-storage repair](APPROVAL-LOG.md).
+
+Local keyframe persistence and expiring HTTP delivery now pass AC-ING-004-006 on both tested databases; see [retest and limits](CHANGELOG-DEV.md). Parent ING-004 and release are not accepted.
+
+### ING-004 — pagination and bounds verification, 2026-11-29
+
+In-process scene detection and HTTP listing using native FFmpeg/FFprobe and migrated SQLite returned 1, 1, 1, then 0 scenes on four successive size-1 pages, total 3 each. IDs were distinct and times, labels and nullable keyframe URL were present. Invalid page/size returned 422 and foreign workspace returned 404. Equal start times were not tested; the query has no unique secondary sort. AC-007 passed on this static fixture. AC-010 failed with a deliberately shorter recorded source duration: see [DEF-ING-004-010](DEFECT-LOG.md). No product change or parent acceptance.
+
+### ING-004-R3 — ACCEPTED, 2026-11-29
+
+The [approval log](APPROVAL-LOG.md) records the owner's acceptance of the bounds repair only.
+
+AC-ING-004-010 passed its scoped worker retest; see [R3 evidence and limits](CHANGELOG-DEV.md). Parent ING-004 remains open.
+
+### ING-004 status and explicit retry checkpoint — 2026-11-29
+
+Working tree at `3e7b6c4` plus accepted repairs. Temporary SQLite migrated to `20261129_002`, synthetic media/deterministic detector, process-local Celery memory transport/result backend. Against the mounted API, hold the detector at entry, poll before/during/after the durable task: `(queued,0.0,0) → (running,0.0,0) → (succeeded,1.0,1)` (status, progress fraction, scene count). AC-002 state sequence passed; intermediate percentage samples and live infrastructure were not verified.
+
+A second original submission failed on an invalid range. Seed one superseded legacy scene, correct the detector output, then POST `/detect/retry` through the API with a running solo test worker. HTTP 202 returned a new ID; polling it reported `(succeeded,1.0,2)`. The legacy row was removed, both new rows used the retry ID, and one earlier successful durable scene was preserved. The normal-broker behavioral part of TC-ING-004-010 passed, **but the new ID had no processing job or outbox intent**. The failed durable submission is not itself retried by this path. See [DEF-ING-004-009](DEFECT-LOG.md); parent acceptance remains blocked. No changes to product code.
+
+### ING-004-R4 — ACCEPTED, 2026-11-29
+
+The [approval log](APPROVAL-LOG.md) records the owner's acceptance of the retry repair only.
+
+Durable explicit retry and predecessor-scoped replacement passed the focused SQLite/PostgreSQL gate for AC-ING-004-009; see [evidence and limits](CHANGELOG-DEV.md). Parent ING-004 and release remain unaccepted.
+
+### ING-004 parent verification — BLOCKED, 2026-11-29
+
+Windows working tree based on `3e7b6c4`, including accepted R1–R4. Full backend tree copied into a temporary workspace without project `.env` or shared DB files. `python -B -m pytest -q -ra --tb=short -p no:cacheprovider tests` (from the copied backend, no fail-fast or exclusions): **313 passed, 3 failed, 0 skipped, 8 warnings in 49.35 s**, exit 1. Used migrated SQLite, private loopback PostgreSQL 16.16, Celery memory transport and native FFmpeg/FFprobe. AC-012 failed. See [regression defects](DEFECT-LOG.md).
+
+| Parent AC | Evidence / disposition |
+|---|---|
+| 001, 008, 009, 010 | Passed in recorded R1, R4 and R3 scopes; their regressions passed in this full run. |
+| 002, 007 | Prior mounted-API probes verified visible job progression and static pagination. Not a deployment or stable tie-order guarantee. |
+| 003, 004 | Native 3 s black/gray/black video: threshold 0.1 and minimum 500 ms yielded three scenes (cuts at 1000/1500 ms); threshold 1.0 yielded one. Minimum 1250 ms yielded two 1500 ms scenes; defaults yielded two scenes, neither under 1000 ms. |
+| 005 | Native moving 2 s fixture: JPEG midpoint matched explicit 1000 ms extraction, differed from start. Quality 50/95 gave 2387/6451 bytes. PNG signature verified. |
+| 006 | Passed for accepted local storage; operational S3 path not verified. No remote-storage waiver. |
+| 011 | Dedicated SQLite round trip: `20261126_003` (no scenes table) → `84845e49c21c` (present) → `20261126_003` (absent) → head `20261129_002` (present). |
+| 012 | Failed; passing focused scene tests does not replace the full regression gate. |
+
+No release authorization, production rights/authentication assurance or parent acceptance. The slice's declared-rights prerequisite, production resource controls and remote-storage coverage are not established by this local test run.
+
+### DEF-AUDIO-001 — ACCEPTED, 2026-11-29
+
+The [approval log](APPROVAL-LOG.md) records acceptance of the missing-input repair only.
+
+The missing-input regression passed its focused and native retests. AC-ING-004-012 remains blocked: the two transcription dispatch assertions are unresolved and no post-repair full run is claimed.
+
+### DEF-QE-ING-004-012 — ACCEPTED, 2026-11-29
+
+The [approval log](APPROVAL-LOG.md) records the owner's acceptance of the test-isolation repair.
+
+AC-ING-004-012 **passed** after the test isolation repair. The formerly failing order passed with unchanged dispatch assertions; the full backend suite had 317 passes and no failures or skips ([commands and environment](CHANGELOG-DEV.md)). This supersedes the prior failed regression result only. Parent ING-004 remains open; remote storage and production assurance are not established by this run.
+
+### ING-004 storage scope — CR-ING-004-STORAGE v1 approved, 2026-11-29
+
+FR-013 / AC-ING-004-006 is verified **local only**, on the existing R2 evidence. Remote storage is outside this parent gate, not verified or authorized. The [approved amendment](CR-ING-004-STORAGE-v1.md) leaves D-014A and all R1–R4 acceptances intact. ING-004 remains open pending evidence of declared rights and workspace ownership before processing, and of FFmpeg timeout and memory-limit enforcement. No PROC-001 start or release authorization.
+
+### ING-004 declared-rights prerequisite — BLOCKED, 2026-11-29
+
+`python -B -m pytest -q --tb=short -p no:cacheprovider "tests/integration/test_scene_detection_replay.py::test_scene_receipt_before_and_after_success[sqlite]"` from `backend`: 1 passed, 2 warnings in 2.35 s. That fixture has no source rights declaration, yet detection completed. Workspace-ID mismatch rejection passed; authenticated workspace ownership was not verified. See [DEF-ING-004-RIGHTS](DEFECT-LOG.md). The scope change and AC-012 regression result are unchanged; FFmpeg memory enforcement remains open.
+
+### ING-004-R5 — ACCEPTED, 2026-12-04
+
+Declared-rights admission and worker checks verified on migrated SQLite and PostgreSQL. The full backend regression remains green (333 passed). See [R5 evidence](CHANGELOG-DEV.md). Authenticated workspace ownership and FFmpeg timeout/memory-limit evidence remain separate, open parent checks.
+
+### ING-004 §8 FFmpeg resource limits — VERIFIED for approved scope, 2026-12-04
+
+Independent verification confirmed real FFmpeg/FFprobe timeout and POSIX `RLIMIT_AS` enforcement. The configured defaults are detection 300 s, keyframe 60 s, probe 30 s and address space 2048 MB. A deliberate 1 MB POSIX limit produced shared-library mapping failures, not timeouts; worker FFprobe failures retained retry state and persisted zero scenes. WSL Ubuntu 24.04 with Python 3.12 and FFmpeg 6.1.1 is the tested POSIX worker platform; a Linux Docker worker remains the intended deployment target and was not run. Focused POSIX: **31 passed, 1 skipped, 2 warnings in 16.55 s**; Windows: **24 passed, 8 skipped, 2 warnings in 5.28 s**. Full suites: WSL **332 passed, 28 skipped, 13 warnings in 91.00 s**; Windows **325 passed, 35 skipped, 13 warnings in 54.82 s**. See [exact commands and limitations](CHANGELOG-DEV.md).
+
+This closes only the resource-limit checkpoint under CR-ING-004-STORAGE v1. PostgreSQL variants were not run in these final suites; no deployed-container verification or Windows memory claim is made. Authenticated workspace ownership and owner acceptance of ING-004-R5 remain separate parent gates. **Parent ING-004 is not accepted.**
+
+### ING-004-R5 acceptance and parent acceptance request — 2026-12-04
+
+The product owner issued `ACCEPT SLICE ING-004-R5`; the scoped declaration-gate repair is accepted. The same message issued `ACCEPT SLICE ING-004`, but parent acceptance was **not applied**: authenticated workspace-ownership evidence is still absent. See the [approval record](APPROVAL-LOG.md). No new tests or waiver claimed; release remains unauthorized.
 
 ## Update rules
 

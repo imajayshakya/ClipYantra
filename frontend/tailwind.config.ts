@@ -93,7 +93,7 @@ const config: Config = {
         'body-sm': ['0.875rem', { lineHeight: '1.5' }],
         'body-xs': ['0.75rem', { lineHeight: '1.5' }],
         'caption': ['0.75rem', { lineHeight: '1.5' }],
-        'overline': ['0.625rem', { lineHeight: '1.5', letterSpacing: '0.05em', textTransform: 'uppercase' }],
+        'overline': ['0.625rem', { lineHeight: '1.5', letterSpacing: '0.05em' }],
       },
       spacing: {
         '0': '0',

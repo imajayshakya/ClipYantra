@@ -186,12 +186,12 @@ class TestKeyframeExtractor:
             extractor.extract_keyframe(Path("test.mp4"), 5000, format="jpeg", quality=101)
 
     def test_invalid_png_quality_raises(self):
-        """Should raise ValueError for PNG quality out of range."""
+        """PNG accepts the public 1-100 quality range."""
         extractor = create_keyframe_extractor()
-        with pytest.raises(ValueError, match="PNG quality must be between 1 and 9"):
+        with pytest.raises(ValueError, match="PNG quality must be between 1 and 100"):
             extractor.extract_keyframe(Path("test.mp4"), 5000, format="png", quality=0)
-        with pytest.raises(ValueError, match="PNG quality must be between 1 and 9"):
-            extractor.extract_keyframe(Path("test.mp4"), 5000, format="png", quality=10)
+        with pytest.raises(ValueError, match="PNG quality must be between 1 and 100"):
+            extractor.extract_keyframe(Path("test.mp4"), 5000, format="png", quality=101)
 
     def test_jpeg_quality_mapping_via_ffmpeg_call(self):
         """Should pass correct -q:v value to FFmpeg for JPEG quality."""
@@ -223,14 +223,15 @@ class TestKeyframeExtractor:
 
             extractor = create_keyframe_extractor()
 
-            extractor.extract_keyframe(Path("test.mp4"), 5000, format="png", quality=5)
+            extractor.extract_keyframe(Path("test.mp4"), 5000, format="png", quality=80)
 
-            # Check the ffmpeg call has correct -q:v
+            # Check the encoder and API-quality-to-compression mapping.
             ffmpeg_call = mock_run.call_args_list[1]
             cmd = ffmpeg_call[0][0]
+            assert cmd[cmd.index("-c:v") + 1] == "png"
             assert "-q:v" in cmd
             q_index = cmd.index("-q:v")
-            assert cmd[q_index + 1] == "5"
+            assert cmd[q_index + 1] == "2"
 
     def test_extract_keyframe_uses_correct_timestamp(self):
         """Should use correct timestamp in -ss parameter."""

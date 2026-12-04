@@ -113,7 +113,7 @@ export const CardFooter = React.forwardRef<HTMLDivElement, CardFooterProps>(
 CardFooter.displayName = 'CardFooter';
 
 // Card preview for media/project thumbnails
-export interface CardPreviewProps {
+export interface CardPreviewProps extends React.HTMLAttributes<HTMLDivElement> {
   src: string;
   alt?: string;
   aspectRatio?: '16:9' | '4:3' | '1:1' | '9:16';

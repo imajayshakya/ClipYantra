@@ -2,8 +2,9 @@
 
 from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # Scene Detection Request/Response
@@ -56,11 +57,23 @@ class SceneListResponse(BaseModel):
 
 class SceneRetryRequest(BaseModel):
     """Request to retry scene detection or keyframe extraction."""
+    failed_job_id: str = Field(..., description="ID of the failed job to retry")
     threshold: float | None = Field(default=None, ge=0.1, le=1.0)
     min_scene_duration_ms: int | None = Field(default=None, ge=500)
     extract_keyframes: bool | None = None
     keyframe_format: Literal["jpeg", "png"] | None = None
     keyframe_quality: int | None = Field(default=None, ge=50, le=100)
+
+    @field_validator("failed_job_id")
+    @classmethod
+    def validate_failed_job_id(cls, v: str) -> str:
+        """Validate that failed_job_id is a valid UUID format."""
+        try:
+            from uuid import UUID
+            UUID(v)
+        except ValueError:
+            raise ValueError("failed_job_id must be a valid UUID")
+        return v
 
 
 class SceneKeyframeRetryRequest(BaseModel):

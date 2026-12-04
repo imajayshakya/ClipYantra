@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import health, scenes, transcription
+from app.api.v1.endpoints import auth, health, scenes, transcription
 
 api_router = APIRouter()
+api_router.include_router(auth.router)
 
 # Health check endpoints
 api_router.include_router(health.router, prefix="/health", tags=["health"])

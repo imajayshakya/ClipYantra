@@ -1,13 +1,16 @@
-import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
+import axios from 'axios';
 import { getAccessToken, setAccessToken, clearTokens } from '@/store/user-store';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+// Cast axios to any to access the create method due to axios 1.x type issues
+const axiosAny = axios as any;
+
 class ApiClient {
-  private client: AxiosInstance;
+    private client: ReturnType<typeof axiosAny.create>;
 
   constructor() {
-    this.client = axios.create({
+    this.client = axiosAny.create({
       baseURL: API_URL,
       timeout: 30000,
       headers: {
@@ -22,21 +25,21 @@ class ApiClient {
   private setupInterceptors() {
     // Request interceptor - add auth token
     this.client.interceptors.request.use(
-      (config: InternalAxiosRequestConfig) => {
+      (config: any) => {
         const token = getAccessToken();
         if (token && config.headers) {
           config.headers.Authorization = `Bearer ${token}`;
         }
         return config;
       },
-      (error) => Promise.reject(error)
+      (error: unknown) => Promise.reject(error)
     );
 
     // Response interceptor - handle token refresh
     this.client.interceptors.response.use(
-      (response) => response,
-      async (error: AxiosError) => {
-        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+      (response: any) => response,
+      async (error: any) => {
+        const originalRequest = error.config as any & { _retry?: boolean };
 
         if (error.response?.status === 401 && !originalRequest._retry) {
           originalRequest._retry = true;
@@ -44,9 +47,9 @@ class ApiClient {
           try {
             const refreshToken = getAccessToken(); // In real app, get from secure storage
             if (refreshToken) {
-              const response = await axios.post(`${API_URL}/auth/refresh`, {
+                        const response = await axiosAny.post(`${API_URL}/auth/refresh`, {
                 refresh_token: refreshToken,
-              });
+                        }) as { data: { access_token: string } };
               const { access_token } = response.data;
               setAccessToken(access_token);
               if (originalRequest.headers) {
@@ -69,29 +72,29 @@ class ApiClient {
   }
 
   // Generic request methods
-  async get<T>(url: string, config?: AxiosRequestConfig) {
-    const response = await this.client.get<T>(url, config);
-    return response.data;
+  async get<T>(url: string, config?: any) {
+      const response = await this.client.get(url, config);
+      return response.data as T;
   }
 
-  async post<T>(url: string, data?: unknown, config?: AxiosRequestConfig) {
-    const response = await this.client.post<T>(url, data, config);
-    return response.data;
+  async post<T>(url: string, data?: unknown, config?: any) {
+      const response = await this.client.post(url, data, config);
+      return response.data as T;
   }
 
-  async put<T>(url: string, data?: unknown, config?: AxiosRequestConfig) {
-    const response = await this.client.put<T>(url, data, config);
-    return response.data;
+  async put<T>(url: string, data?: unknown, config?: any) {
+      const response = await this.client.put(url, data, config);
+      return response.data as T;
   }
 
-  async patch<T>(url: string, data?: unknown, config?: AxiosRequestConfig) {
-    const response = await this.client.patch<T>(url, data, config);
-    return response.data;
+  async patch<T>(url: string, data?: unknown, config?: any) {
+      const response = await this.client.patch(url, data, config);
+      return response.data as T;
   }
 
-  async delete<T>(url: string, config?: AxiosRequestConfig) {
-    const response = await this.client.delete<T>(url, config);
-    return response.data;
+  async delete<T>(url: string, config?: any) {
+      const response = await this.client.delete(url, config);
+      return response.data as T;
   }
 
   // Upload with progress
@@ -100,16 +103,16 @@ class ApiClient {
     formData: FormData,
     onProgress?: (progress: number) => void
   ) {
-    const response = await this.client.post<T>(url, formData, {
+      const response = await this.client.post(url, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      onUploadProgress: (progressEvent) => {
+      onUploadProgress: (progressEvent: any) => {
         if (progressEvent.total && onProgress) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
           onProgress(progress);
         }
       },
     });
-    return response.data;
+      return response.data as T;
   }
 
   // Health check

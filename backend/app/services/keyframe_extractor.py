@@ -3,9 +3,10 @@
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast, Literal
+from typing import Literal, cast
 
 from app.core.config import get_settings
+from app.services.subprocess_limits import get_ffmpeg_preexec_fn
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,15 @@ class KeyframeExtractor:
         self,
         ffmpeg_path: str | None = None,
         ffprobe_path: str | None = None,
-    ):
+    ) -> None:
         settings = get_settings()
         self.ffmpeg_path = ffmpeg_path or settings.ffmpeg_path
         self.ffprobe_path = ffprobe_path or settings.ffprobe_path
         self.default_format = settings.keyframe_default_format
         self.default_quality = settings.keyframe_default_quality
+        self.probe_timeout = settings.ffmpeg_probe_timeout_seconds
+        self.keyframe_timeout = settings.ffmpeg_keyframe_timeout_seconds
+        self._preexec = get_ffmpeg_preexec_fn(settings.ffmpeg_memory_limit_mb)
 
     def get_video_dimensions(self, video_path: Path) -> tuple[int, int]:
         """Get video width and height using ffprobe."""
@@ -41,14 +45,20 @@ class KeyframeExtractor:
             "-of", "csv=s=x:p=0",
             str(video_path),
         ]
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=self.probe_timeout,
+            preexec_fn=self._preexec,
+        )
         if result.returncode != 0:
             raise RuntimeError(f"ffprobe failed: {result.stderr}")
         try:
             width, height = map(int, result.stdout.strip().split('x'))
             return width, height
-        except ValueError:
-            raise RuntimeError(f"Could not parse video dimensions: {result.stdout}")
+        except ValueError as exc:
+            raise RuntimeError(f"Could not parse video dimensions: {result.stdout}") from exc
 
     def extract_keyframe(
         self,
@@ -63,14 +73,14 @@ class KeyframeExtractor:
         Uses FFmpeg with:
         -ss <timestamp> - seek to timestamp (accurate seeking)
         -vframes 1 - extract only 1 frame
-        -f image2 - output as image
-        -q:v <quality> - JPEG quality (1-31, lower = better) or PNG compression
+        -f image2pipe - stream encoded image bytes
+        -q:v <quality> - JPEG quality or PNG compression (lower = higher quality)
 
         Args:
             video_path: Path to the video file
             timestamp_ms: Timestamp in milliseconds
             format: Image format ('jpeg' or 'png')
-            quality: Quality parameter (1-100 for JPEG, 1-9 for PNG)
+            quality: Quality parameter (1-100 for JPEG or PNG)
 
         Returns:
             KeyframeResult with image bytes and metadata
@@ -92,9 +102,9 @@ class KeyframeExtractor:
             # Convert 1-100 scale to 1-31 for FFmpeg (lower = better in FFmpeg)
             ffmpeg_quality = max(1, min(31, int(31 * (100 - quality) / 100)))
         else:  # png
-            if not 1 <= quality <= 9:
-                raise ValueError("PNG quality must be between 1 and 9")
-            ffmpeg_quality = quality
+            if not 1 <= quality <= 100:
+                raise ValueError("PNG quality must be between 1 and 100")
+            ffmpeg_quality = min(9, max(0, round((100 - quality) * 9 / 99)))
 
         # Convert ms to seconds for -ss
         timestamp_sec = timestamp_ms / 1000.0
@@ -112,7 +122,8 @@ class KeyframeExtractor:
             "-ss", str(timestamp_sec),
             "-i", str(video_path),
             "-vframes", "1",
-            "-f", "image2",
+            "-f", "image2pipe",
+            "-c:v", "png" if resolved_format == "png" else "mjpeg",
             "-q:v", str(ffmpeg_quality),
             "-",
         ]
@@ -120,7 +131,12 @@ class KeyframeExtractor:
         if resolved_format == "png":
             cmd.extend(["-pix_fmt", "rgb24"])
 
-        result = subprocess.run(cmd, capture_output=True, timeout=60)
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            timeout=self.keyframe_timeout,
+            preexec_fn=self._preexec,
+        )
 
         if result.returncode != 0:
             raise RuntimeError(f"FFmpeg keyframe extraction failed: {result.stderr.decode()}")

@@ -1,11 +1,14 @@
 """API Dependencies for ClipYantra."""
 
-from collections.abc import Generator
-
-from fastapi import Header
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.schemas import ErrorResponse
+from app.core.config import Settings, get_settings
 from app.db.session import get_sync_session_factory
+from app.services.auth import AuthPrincipal, InvalidToken, decode_access_token, resolve_owner
 
 
 def get_db_session() -> sessionmaker[Session]:
@@ -16,20 +19,37 @@ def get_db_session() -> sessionmaker[Session]:
     return get_sync_session_factory()
 
 
-# Default workspace ID for development/testing
-# In production, this would be extracted from authentication/authorization context
-DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
+_bearer = HTTPBearer(auto_error=False)
+
+
+def _authentication_error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status_code,
+        detail=ErrorResponse(code=code, message=message).model_dump(mode="json"),
+        headers={"WWW-Authenticate": "Bearer"} if status_code == 401 else None,
+    )
+
+
+def get_current_principal(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+) -> AuthPrincipal:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _authentication_error(401, "AUTHENTICATION_FAILED", "Authentication is required")
+    try:
+        user_id = decode_access_token(credentials.credentials, settings)
+        with sessions() as db:
+            return resolve_owner(db, user_id)
+    except (InvalidToken, PermissionError):
+        raise _authentication_error(401, "AUTHENTICATION_FAILED", "Authentication is required") from None
+    except SQLAlchemyError:
+        raise _authentication_error(
+            503, "AUTHORIZATION_STORE_UNAVAILABLE", "Authorization is unavailable"
+        ) from None
 
 
 def get_current_workspace_id(
-    x_workspace_id: str | None = Header(None, alias="X-Workspace-ID"),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> str:
-    """
-    Extract workspace ID from request header.
-    
-    In production, this should be derived from authenticated user context.
-    For development, accepts X-Workspace-ID header or returns default.
-    """
-    if x_workspace_id:
-        return x_workspace_id
-    return DEFAULT_WORKSPACE_ID
+    return principal.workspace_id

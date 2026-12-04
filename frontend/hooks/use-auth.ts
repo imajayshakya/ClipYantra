@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUserStore, getAccessToken, setAccessToken, clearTokens } from '@/store/user-store';
+import { useUserStore, getAccessToken, setAccessToken, clearTokens, User } from '@/store/user-store';
 import { api, endpoints } from '@/lib/api';
 
 interface UseAuthOptions {
@@ -11,7 +11,7 @@ interface UseAuthOptions {
 }
 
 interface UseAuthReturn {
-  user: ReturnType<typeof useUserStore>['user'];
+  user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -19,7 +19,7 @@ interface UseAuthReturn {
   register: (data: { name: string; email: string; password: string; confirmPassword: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  updateProfile: (data: Partial<ReturnType<typeof useUserStore>['user']>) => Promise<void>;
+  updateProfile: (data: Partial<User>) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
@@ -53,7 +53,7 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
 
       setLoading(true);
       try {
-        const userData = await api.get<{ user: typeof user }>(endpoints.auth.me);
+        const userData = await api.get<{ user: User }>(endpoints.auth.me);
         setUser(userData.user);
       } catch (err) {
         // Token might be expired, try to refresh
@@ -64,7 +64,7 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
               refresh_token: refreshToken,
             });
             setAccessToken(response.access_token);
-            const userData = await api.get<{ user: typeof user }>(endpoints.auth.me);
+            const userData = await api.get<{ user: User }>(endpoints.auth.me);
             setUser(userData.user);
           } else {
             throw err;
@@ -88,7 +88,7 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post<{ user: typeof user; access_token: string; refresh_token: string; expires_in: number }>(
+      const response = await api.post<{ user: User; access_token: string; refresh_token: string; expires_in: number }>(
         endpoints.auth.login,
         { email, password, remember_me: rememberMe }
       );
@@ -109,7 +109,7 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post<{ user: typeof user; access_token: string; refresh_token: string; expires_in: number }>(
+      const response = await api.post<{ user: User; access_token: string; refresh_token: string; expires_in: number }>(
         endpoints.auth.register,
         data
       );
@@ -143,18 +143,18 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
 
   const refreshUser = useCallback(async () => {
     try {
-      const response = await api.get<{ user: typeof user }>(endpoints.auth.me);
+      const response = await api.get<{ user: User }>(endpoints.auth.me);
       setUser(response.user);
     } catch (err) {
       console.error('Failed to refresh user:', err);
     }
   }, [setUser]);
 
-  const updateProfile = useCallback(async (data: Partial<typeof user>) => {
+  const updateProfile = useCallback(async (data: Partial<User>) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.put<{ user: typeof user }>(endpoints.users.profile, data);
+      const response = await api.put<{ user: User }>(endpoints.users.profile, data);
       setUser(response.user);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to update profile';
