@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import sqlalchemy as sa
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -28,6 +29,49 @@ def new_uuid() -> str:
     return str(uuid4())
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class WorkspaceMember(Base):
+    __tablename__ = "workspace_members"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "user_id", name="uq_workspace_member"),
+        sa.CheckConstraint("role = 'owner'", name="ck_workspace_member_owner"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), default="owner", nullable=False)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class SourceRecord(Base):
     __tablename__ = "source_videos"
     __table_args__ = (
@@ -40,7 +84,9 @@ class SourceRecord(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    workspace_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    workspace_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workspaces.id"), nullable=False
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     source_type: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="created")
@@ -50,7 +96,9 @@ class SourceRecord(Base):
     payload_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     validation_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     completion_idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    media_asset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    media_asset_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True
+    )
     transcription_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -75,8 +123,8 @@ class SourceRecord(Base):
     )
     media_asset: Mapped["MediaAsset"] = relationship(
         back_populates="source",
-        cascade="all, delete-orphan",
         uselist=False,
+        foreign_keys="SourceRecord.media_asset_id",
     )
     transcripts: Mapped[list["Transcript"]] = relationship(
         back_populates="source",
@@ -220,11 +268,8 @@ class UploadSession(Base):
 class MediaAsset(Base):
     __tablename__ = "media_assets"
     __table_args__ = (
-        UniqueConstraint(
-            "source_id",
-            name="uq_media_assets_source",
-        ),
         Index("ix_media_assets_source", "source_id"),
+        Index("uq_media_assets_original_source", "source_id", unique=True, postgresql_where=sa.text("asset_role = 'original'")), 
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
@@ -248,6 +293,7 @@ class MediaAsset(Base):
     sample_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
     validation_status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     validation_error: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    asset_role: Mapped[str] = mapped_column(String(16), nullable=False, default="original")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -260,7 +306,9 @@ class MediaAsset(Base):
         onupdate=utc_now,
     )
 
-    source: Mapped["SourceRecord"] = relationship(back_populates="media_asset")
+    source: Mapped["SourceRecord"] = relationship(
+        foreign_keys="MediaAsset.source_id",
+    )
 
     scenes: Mapped[list["Scene"]] = relationship(
         foreign_keys="Scene.media_asset_id",
@@ -311,4 +359,110 @@ class Scene(Base):
     )
     keyframe_asset: Mapped["MediaAsset | None"] = relationship(
         foreign_keys=[keyframe_asset_id],
+    )
+
+
+class ProcessingJob(Base):
+    __tablename__ = "processing_jobs"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "job_kind",
+            "identity_hash",
+            name="uq_job_identity",
+        ),
+        Index("ix_processing_jobs_workspace_kind", "workspace_id", "job_kind"),
+        Index("ix_processing_jobs_state_owner", "status", "submitted_by_user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workspaces.id"), nullable=False
+    )
+    submitted_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=True
+    )
+    job_kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    identity_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_video_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("source_videos.id"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    current_stage: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    progress_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    outbox_events: Mapped[list["OutboxEvent"]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
+    )
+
+
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "aggregate_id",
+            "event_type",
+            name="uq_outbox_aggregate_event",
+        ),
+        Index("ix_outbox_due", "status", "next_attempt_at"),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    aggregate_type: Mapped[str] = mapped_column(String(32), nullable=False, default="processing_job")
+    aggregate_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("processing_jobs.id"),
+        nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False, default="job.dispatch")
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    job: Mapped["ProcessingJob"] = relationship(back_populates="outbox_events")
+
+
+class KeyframeCleanup(Base):
+    __tablename__ = "keyframe_cleanup"
+
+    storage_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
     )

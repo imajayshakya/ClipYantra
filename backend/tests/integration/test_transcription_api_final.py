@@ -37,14 +37,14 @@ class TestTranscriptionAPI:
 
     @pytest.fixture(autouse=True)
     def mock_celery_delay(self):
-        """Mock all Celery delay calls to prevent Redis connection errors."""
-        with patch("app.api.v1.endpoints.transcription.transcribe_media_asset.delay") as mock_delay, \
-             patch("app.api.v1.endpoints.transcription.retry_failed_transcription.delay") as mock_retry:
+        """Replace task proxies entirely so Celery app resolution never happens off-thread."""
+        with patch("app.api.v1.endpoints.transcription.transcribe_media_asset") as mock_transcribe, \
+             patch("app.api.v1.endpoints.transcription.retry_failed_transcription") as mock_retry:
             mock_task = Mock()
             mock_task.id = "test-task-id"
-            mock_delay.return_value = mock_task
-            mock_retry.return_value = mock_task
-            yield mock_delay, mock_retry
+            mock_transcribe.delay.return_value = mock_task
+            mock_retry.delay.return_value = mock_task
+            yield mock_transcribe.delay, mock_retry.delay
 
     @pytest.fixture
     def sample_media_asset(self):
@@ -127,15 +127,15 @@ class TestTranscriptionAPI:
             ),
         ]
 
-    @patch("app.api.v1.endpoints.transcription.transcribe_media_asset.delay")
+    @patch("app.api.v1.endpoints.transcription.transcribe_media_asset")
     def test_start_transcription_success(
-        self, mock_delay, client, mock_session, sample_media_asset, sample_source_record
+        self, mock_transcribe, client, mock_session, sample_media_asset, sample_source_record
     ):
         """Test starting transcription successfully."""
         mock_session.get.side_effect = [sample_media_asset, sample_source_record]
         mock_task = Mock()
         mock_task.id = "test-task-id"
-        mock_delay.return_value = mock_task
+        mock_transcribe.delay.return_value = mock_task
 
         response = client.post(
             f"/api/v1/media-assets/{sample_media_asset.id}/transcribe",
@@ -153,8 +153,8 @@ class TestTranscriptionAPI:
         assert data["status"] == "pending"
         assert data["progress_percent"] == 0
 
-        mock_delay.assert_called_once()
-        call_args = mock_delay.call_args
+        mock_transcribe.delay.assert_called_once()
+        call_args = mock_transcribe.delay.call_args
         assert call_args.kwargs["media_asset_id"] == sample_media_asset.id
         assert call_args.kwargs["provider_hint"] == "whisperx"
         assert call_args.kwargs["language"] == "en"

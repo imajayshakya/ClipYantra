@@ -100,12 +100,13 @@ export function truncate(str: string, length: number) {
 export function parseQueryString(queryString: string) {
   const params = new URLSearchParams(queryString);
   const result: Record<string, string | string[]> = {};
-  for (const [key, value] of params) {
+  // Use Array.from to avoid downlevelIteration issues
+  Array.from(params.entries()).forEach(([key, value]) => {
     if (result[key]) {
       result[key] = Array.isArray(result[key]) ? [...result[key], value] : [result[key], value];
     } else {
       result[key] = value;
     }
-  }
+  });
   return result;
 }

@@ -2,7 +2,8 @@
 
 from uuid import uuid4
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends, Header
+from app.api.dependencies import get_current_workspace_id
 from fastapi.responses import JSONResponse
 
 from app.api.schemas import (
@@ -23,7 +24,7 @@ from app.db.source_repository import (
 )
 from app.services.storage_adapter import StorageConfig, create_storage_adapter
 
-DEFAULT_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
+
 STORAGE_ROOT = "./storage"
 
 
@@ -49,6 +50,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     )
     def create_upload_session(
         request: UploadSessionCreateRequest,
+        workspace_id: str = Depends(get_current_workspace_id),
         idempotency_key: str | None = Header(
             default=None,
             alias="Idempotency-Key",
@@ -67,7 +69,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         try:
             result = source_store.create_upload_session(
-                workspace_id=DEFAULT_WORKSPACE_ID,
+                workspace_id=workspace_id,
                 request=request,
                 idempotency_key=resolved_key,
             )
@@ -104,7 +106,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         )  # type: ignore[return-value]
 
     @router.get("/sources", response_model=None)
-    def list_sources() -> SourceListResponse | JSONResponse:
+    def list_sources(workspace_id: str = Depends(get_current_workspace_id)) -> SourceListResponse | JSONResponse:
         if source_store is None:
             return _json_error(  # type: ignore
                 status_code=503,
@@ -115,7 +117,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             )
         try:
             items = source_store.list_sources(
-                workspace_id=DEFAULT_WORKSPACE_ID
+                workspace_id=workspace_id
             )
         except SourceStoreUnavailableError:
             return _json_error(  # type: ignore
@@ -128,7 +130,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         return SourceListResponse(items=items, total=len(items), next_cursor=None)
 
     @router.get("/sources/{source_id}")
-    def get_source(source_id: str):
+    def get_source(source_id: str, workspace_id: str = Depends(get_current_workspace_id)):
         if source_store is None:
             return _json_error(  # type: ignore
                 status_code=503,
@@ -139,7 +141,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             )
         try:
             source = source_store.get_source(
-                workspace_id=DEFAULT_WORKSPACE_ID,
+                workspace_id=workspace_id,
                 source_id=source_id,
             )
         except SourceStoreUnavailableError:
@@ -168,6 +170,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     )
     def complete_upload(
         request: CompleteUploadRequest,
+        workspace_id: str = Depends(get_current_workspace_id),
         idempotency_key: str | None = Header(
             default=None,
             alias="Idempotency-Key",
@@ -184,7 +187,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Verify upload session exists and belongs to workspace
         upload_session = source_store.get_upload_session(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             session_id=request.upload_session_id,
         )
         if not upload_session:
@@ -208,7 +211,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Update upload session with checksum and status
         source = source_store.get_source(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             source_id=upload_session.source_id,
         )
         if not source:
@@ -224,7 +227,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         completion_key = idempotency_key or f"complete-{request.upload_session_id}"
 
         existing_source = source_store.get_source_by_idempotency_key(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             idempotency_key=completion_key,
         )
         if existing_source and existing_source.validation_job_id:
@@ -242,7 +245,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Update source with validation job ID
         source_store.update_source_status(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             source_id=source.source_id,
             status="validating",
             validation_job_id=validation_job_id,
@@ -250,14 +253,14 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
 # Store completion idempotency key for future idempotent requests
         source_store.update_source_completion_idempotency(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             source_id=source.source_id,
             idempotency_key=completion_key,
         )
 
         # Update upload session status
         source_store.update_upload_session_status(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             session_id=request.upload_session_id,
             status="validating",
         )
@@ -280,6 +283,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
     )
     def presign_upload(
         request: PresignUploadRequest,
+        workspace_id: str = Depends(get_current_workspace_id),
     ) -> PresignResponse:
         if source_store is None:
             return _json_error(  # type: ignore
@@ -292,7 +296,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Verify upload session exists
         upload_session = source_store.get_upload_session(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             session_id=request.upload_session_id,
         )
         if not upload_session:
@@ -306,7 +310,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
 
         # Generate storage key
         source = source_store.get_source(
-            workspace_id=DEFAULT_WORKSPACE_ID,
+            workspace_id=workspace_id,
             source_id=upload_session.source_id,
         )
         if not source:
@@ -318,7 +322,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
                 ),
             )
 
-        storage_key = f"workspaces/{DEFAULT_WORKSPACE_ID}/sources/{source.id}/original/{uuid4().hex[:8]}"
+        storage_key = f"workspaces/{workspace_id}/sources/{source.id}/original/{uuid4().hex[:8]}"
 
         # Create storage adapter
         storage_config = StorageConfig(backend="local", local_root=STORAGE_ROOT)
@@ -339,7 +343,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
         status_code=200,
             response_model=None,
     )
-    def get_media_asset(media_asset_id: str):
+    def get_media_asset(media_asset_id: str, workspace_id: str = Depends(get_current_workspace_id)):
         if source_store is None:
             return _json_error(  # type: ignore
                 status_code=503,
@@ -350,7 +354,7 @@ def create_sources_router(source_store: SourceRepository | None) -> APIRouter:
             )
 
         media_asset = source_store.get_media_asset(media_asset_id)
-        if not media_asset:
+        if not media_asset or media_asset.workspace_id != workspace_id:
             return _json_error(
                 status_code=404,
                 response=error_response(

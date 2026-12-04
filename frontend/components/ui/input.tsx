@@ -3,13 +3,14 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
   error?: string;
   hint?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
+  size?: keyof typeof inputStyles.sizes;
 }
 
 const inputStyles = {
@@ -210,7 +211,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           aria-invalid={!!error}
           aria-describedby={cn(descriptionId, errorId)}
           {...props}
-        )}
+                  />
         <div className="flex flex-col">
           <label htmlFor={checkboxId} className="text-sm font-medium text-surface-900 dark:text-surface-100 cursor-pointer">
             {label}
@@ -247,6 +248,7 @@ export interface RadioGroupProps {
   name: string;
   orientation?: 'vertical' | 'horizontal';
   fullWidth?: boolean;
+  className?: string;
 }
 
 export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(

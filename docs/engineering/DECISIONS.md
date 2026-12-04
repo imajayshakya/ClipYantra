@@ -2,11 +2,11 @@
 
 | ID | Date | Decision | Status | Rationale / references |
 |---|---|---|---|---|
-| D-001 | 2026-11-22 | Treat SupoClip as architecture/product reference only; no source copying pending licence review | PROPOSED | README/root LICENSE show AGPL-3.0; app-guide wording is inconsistent |
-| D-002 | 2026-11-22 | Keep Redis + Celery as proposed queue baseline; do not switch to ARQ based solely on SupoClip | PROPOSED | Existing project instructions select Celery; compare operationally before change |
-| D-003 | 2026-11-22 | Use one authoritative backend persistence layer; proposed SQLAlchemy/Alembic | PROPOSED | Avoid dual ORM/schema ownership |
-| D-004 | 2026-11-22 | Use SSE or equivalent for live progress with durable status refetch | PROPOSED | SupoClip architecture documents SSE progress events |
-| D-005 | 2026-11-22 | Generated clips immutable; edits create versioned drafts and typed operation history | PROPOSED | Better reproducibility and safe editing |
+| D-001 | 2026-11-22 | Treat SupoClip as architecture/product reference only; no source copying pending licence review | **APPROVED** | README/root LICENSE show AGPL-3.0; app-guide wording is inconsistent; **APPROVE ADR-001** ✓ (2026-12-03) — concepts only, licence still unresolved |
+| D-002 | 2026-11-22 | Keep Redis + Celery as proposed queue baseline; do not switch to ARQ based solely on SupoClip | **APPROVED** | Existing project instructions select Celery; compare operationally before change; **APPROVE ADR-001** ✓ (2026-12-03) |
+| D-003 | 2026-11-22 | Use one authoritative backend persistence layer; proposed SQLAlchemy/Alembic | **APPROVED** | Avoid dual ORM/schema ownership; **APPROVE ADR-001** ✓ (2026-12-03); SQLAlchemy/Alembic confirmed as sole schema owner |
+| D-004 | 2026-11-22 | Use SSE or equivalent for live progress with durable status refetch | SUPERSEDED by D-019 | Superseded by approved D-019 (SSE plus durable refetch; ADR-006 in 02-ARCHITECTURE.md) |
+| D-005 | 2026-11-22 | Generated clips immutable; edits create versioned drafts and typed operation history | **APPROVED** | Better reproducibility and safe editing; **APPROVE ADR-001** ✓ (2026-12-03); contracts frozen in CONTRACT-FREEZE.md §9–§10 |
 | D-006 | 2026-11-22 | Requirements baseline created with 68 requirements (7 BR, 38 FR, 10 NFR, 8 CON, 5 OUT) and 24 acceptance criteria in session DB | **APPROVED** | Baseline derived from PRD v0.1 + discovery hardware constraints; **APPROVE REQUIREMENTS v1** ✓ |
 | D-007 | 2026-11-22 | Requirements review completed: all 68 requirements confirmed; 3 clarifications (FR-028 schema, FR-050 capability matrix, NFR-010 test targets); 5 open decisions (OUT-001 to OUT-005) for product owner; 3 conflicts resolved | **APPROVED** | Review documented in REQUIREMENTS-REVIEW.md; **APPROVE REQUIREMENTS REVIEW v1** ✓ |
 | D-008 | 2026-11-22 | UX research completed: 5 personas as hypotheses, 8 JTBD, 13-stage journey, 10 research questions, 9 success measures, 3 blocking OUT decisions (OUT-001, OUT-002, OUT-003) | **APPROVED** | Research in 01-UX-RESEARCH.md; **APPROVE UX v1** ✓ |
@@ -25,5 +25,6 @@
 | D-020 | 2026-11-23 | Transactional outbox, idempotency and reconciliation are required for publish/external side effects | **APPROVED** | Explicit **APPROVE ARCHITECTURE v1**; ADR-010 in 02-ARCHITECTURE.md |
 | D-021 | 2026-11-23 | Contract freeze baseline approved across entities, migrations, Pydantic/API, SSE, state machines, source maps, storage, idempotency, outbox and leases | **APPROVED** | Explicit **APPROVE CONTRACTS v1**; CONTRACT-FREEZE.md |
 | D-022 | 2026-11-23 | Placeholder scaffold authorization limited to folders, empty interfaces, settings/health skeleton, migrations/CI/Docker skeleton and README updates | **APPROVED** | Explicit **APPROVE SCAFFOLD v1**; no dependencies or business behavior |
+| D-023 | 2026-12-03 | ADR-001 (SupoClip-inspired product/architecture patterns) approved as concept-only adoption; no source-code reuse; Redis/Celery and SQLAlchemy/Alembic unchanged | **APPROVED** | Explicit **APPROVE ADR-001**; docs/engineering/adr/ADR-001-SUPOCLIP-INSPIRED-PATTERNS.md; licence boundary per 13-SUPOCLIP-RESEARCH.md §5 and 14-LICENSING-AND-THIRD-PARTY.md §1 |
 
 Add decisions only after discussion. Material decisions need linked ADR and approval token.

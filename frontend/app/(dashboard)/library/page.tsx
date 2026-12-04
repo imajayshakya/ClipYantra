@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import clsx from 'clsx';
 import { 
   FolderKanban, 
   Search, 
@@ -12,7 +13,6 @@ import {
   Edit, 
   Copy, 
   Download,
-  StatusBadge 
 } from '@/components/ui/icons';
 
 const projects = [
@@ -165,7 +165,7 @@ export default function LibraryPage() {
                         </button>
                         <button
                           className="btn-ghost btn-sm btn-icon"
-                          ariaLabel={`Duplicate ${project.name}`}
+                                                  aria-label={`Duplicate ${project.name}`}
                         >
                           <Copy className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -267,6 +267,3 @@ export default function LibraryPage() {
     </div>
   );
 }
-
-import { useState } from 'react';
-import { clsx } from 'clsx';

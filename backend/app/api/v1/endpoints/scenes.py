@@ -1,12 +1,16 @@
 """ING-004: Scene detection API endpoints."""
 
-from datetime import datetime
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.dependencies import get_current_workspace_id, get_db_session
-from app.core.config import get_settings
-from app.db.models import MediaAsset
+from app.api.dependencies import get_current_principal, get_current_workspace_id, get_db_session
+from app.services.auth import AuthPrincipal
+from app.core.config import Settings, get_settings
+from app.db.job_repository import JobRepository, RetryConflict, RetryTargetNotFound
+from app.db.models import MediaAsset, Scene
+from app.db.scene_rights import SceneRightsBlocked, check_scene_rights
 from app.db.source_repository import SourceRepository
 from app.schemas.scene import (
     SceneDetectionRequest,
@@ -17,8 +21,20 @@ from app.schemas.scene import (
     SceneResponse,
     SceneRetryRequest,
 )
-from app.services.scene_detection_job import detect_scenes_task, retry_scene_detection_task
-from app.services.storage_adapter import StorageConfig, create_storage_adapter
+from app.services.keyframe_extractor import create_keyframe_extractor
+from app.services.keyframe_links import (
+    keyframe_url,
+    local_frame_path,
+    local_signing_key,
+    verify_signature,
+)
+from app.services.keyframe_persistence import replace_keyframe
+from app.services.storage_adapter import (
+    LocalFilesystemAdapter,
+    StorageAdapter,
+    StorageConfig,
+    create_storage_adapter,
+)
 
 router = APIRouter(prefix="/sources/{media_asset_id}/scenes", tags=["scenes"])
 
@@ -27,13 +43,21 @@ def get_source_repo(db_factory = Depends(get_db_session)) -> SourceRepository:
     return SourceRepository(db_factory)
 
 
+def get_job_repo(db_factory=Depends(get_db_session)) -> JobRepository:
+    return JobRepository(db_factory)
+
+
 def get_media_asset_or_404(
     media_asset_id: str,
     workspace_id: str,
     repo: SourceRepository,
 ) -> MediaAsset:
     media_asset = repo.get_media_asset(media_asset_id)
-    if media_asset is None or media_asset.workspace_id != workspace_id:
+    if (
+        media_asset is None
+        or media_asset.workspace_id != workspace_id
+        or media_asset.asset_role != "original"
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Media asset not found",
@@ -51,39 +75,20 @@ async def trigger_scene_detection(
     media_asset_id: str,
     request: SceneDetectionRequest,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
+    jobs: JobRepository = Depends(get_job_repo),
 ):
-    """
-    Trigger asynchronous scene detection for a media asset.
-
-    Returns a job_id for polling status. Idempotent for same parameters.
-    """
-    media_asset = get_media_asset_or_404(media_asset_id, workspace_id, repo)
-
-    # Generate idempotency key from parameters
-    import hashlib
-    import json
-    params_dict = request.model_dump(mode="json")
-    canonical = json.dumps(params_dict, sort_keys=True, separators=(",", ":"))
-    idempotency_key = hashlib.sha256(canonical.encode()).hexdigest()[:32]
-
-    # Check for existing detection job with same params (simplified - in production use a dedicated table)
-    # For now, always queue new job
-
-    # Queue the Celery task
-    task = detect_scenes_task.apply_async(
-        args=[media_asset_id],
-        kwargs={
-            "threshold": request.threshold,
-            "min_duration_ms": request.min_scene_duration_ms,
-            "extract_keyframes": request.extract_keyframes,
-            "keyframe_format": request.keyframe_format,
-            "keyframe_quality": request.keyframe_quality,
-        },
-    )
-
+    """Return the original submission receipt; poll /detection for current status."""
+    get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    try:
+        job_id, idempotency_key = jobs.reserve_detection(
+            workspace_id, media_asset_id, request, submitted_by_user_id=principal.user_id
+        )
+    except SceneRightsBlocked as exc:
+        raise HTTPException(403, str(exc)) from None
     return SceneDetectionResponse(
-        job_id=task.id,
+        job_id=job_id,
         status="queued",
         idempotency_key=idempotency_key,
     )
@@ -98,10 +103,21 @@ async def get_detection_status(
     media_asset_id: str,
     job_id: str = Query(..., description="Job ID from POST /detect"),
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
+    jobs: JobRepository = Depends(get_job_repo),
 ):
     """Get the status of a scene detection job."""
     get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    durable = jobs.detection_status(
+        workspace_id, media_asset_id, job_id, submitted_by_user_id=principal.user_id
+    )
+    if durable is not None:
+        return durable
+
+    # Pre-durable detection and retry receipts are stored by Celery only.
+    if jobs.has_durable_job(job_id):
+        raise HTTPException(status_code=404, detail="Scene detection job not found")
 
     # Get task result
     from celery.result import AsyncResult
@@ -157,46 +173,59 @@ async def retry_scene_detection(
     media_asset_id: str,
     request: SceneRetryRequest,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
+    jobs: JobRepository = Depends(get_job_repo),
 ):
-    """Retry scene detection for a media asset (clears existing scenes)."""
-    media_asset = get_media_asset_or_404(media_asset_id, workspace_id, repo)
-
-    # Use defaults from settings if not provided
-    settings = get_settings()
-    threshold = request.threshold if request.threshold is not None else settings.scene_default_threshold
-    min_duration_ms = request.min_scene_duration_ms if request.min_scene_duration_ms is not None else settings.scene_min_duration_ms
-    extract_keyframes = request.extract_keyframes if request.extract_keyframes is not None else True
-    keyframe_format = request.keyframe_format if request.keyframe_format is not None else settings.keyframe_default_format
-    keyframe_quality = request.keyframe_quality if request.keyframe_quality is not None else settings.keyframe_default_quality
-
-    task = retry_scene_detection_task.apply_async(
-        args=[media_asset_id],
-        kwargs={
-            "threshold": threshold,
-            "min_duration_ms": min_duration_ms,
-            "extract_keyframes": extract_keyframes,
-            "keyframe_format": keyframe_format,
-            "keyframe_quality": keyframe_quality,
-        },
-    )
-
-    import hashlib
-    import json
-    params_dict = {
-        "threshold": threshold,
-        "min_scene_duration_ms": min_duration_ms,
-        "extract_keyframes": extract_keyframes,
-        "keyframe_format": keyframe_format,
-        "keyframe_quality": keyframe_quality,
-    }
-    canonical = json.dumps(params_dict, sort_keys=True, separators=(",", ":"))
-    idempotency_key = hashlib.sha256(canonical.encode()).hexdigest()[:32]
-
+    """Return the submission receipt for the failed job's single durable successor."""
+    get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    try:
+        job_id, idempotency_key = jobs.reserve_retry(
+            workspace_id, media_asset_id, request, submitted_by_user_id=principal.user_id
+        )
+    except SceneRightsBlocked as exc:
+        raise HTTPException(403, str(exc)) from None
+    except RetryTargetNotFound:
+        raise HTTPException(404, "Scene detection job not found") from None
+    except RetryConflict as exc:
+        raise HTTPException(409, str(exc)) from None
     return SceneDetectionResponse(
-        job_id=task.id,
+        job_id=job_id,
         status="queued",
         idempotency_key=idempotency_key,
+    )
+
+
+def _storage(settings: Settings) -> StorageAdapter:
+    return create_storage_adapter(
+        StorageConfig(backend=settings.storage_backend, local_root=settings.storage_local_root)
+    )
+
+
+def _scene(repo: SourceRepository, media: MediaAsset, scene_id: str) -> Scene:
+    scene = repo.get_scene(scene_id)
+    if scene is None or scene.media_asset_id != media.id:
+        raise HTTPException(404, "Scene not found")
+    return scene
+
+
+def _response(
+    settings: Settings,
+    storage: StorageAdapter,
+    media: MediaAsset,
+    scene: Scene,
+    frame: MediaAsset | None,
+) -> SceneResponse:
+    return SceneResponse(
+        scene_id=scene.id,
+        media_asset_id=media.id,
+        start_ms=scene.start_ms,
+        end_ms=scene.end_ms,
+        keyframe_asset_id=scene.keyframe_asset_id,
+        keyframe_url=keyframe_url(settings, storage, media, scene, frame) if frame else None,
+        labels=scene.labels,
+        created_at=scene.created_at,
+        updated_at=scene.updated_at,
     )
 
 
@@ -210,40 +239,24 @@ async def list_scenes(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
 ):
     """List scenes with pagination."""
-    get_media_asset_or_404(media_asset_id, workspace_id, repo)
-
+    media = get_media_asset_or_404(media_asset_id, workspace_id, repo)
     scenes, total = repo.list_scenes(media_asset_id, page=page, page_size=page_size)
-
     settings = get_settings()
-    storage_config = StorageConfig(
-        backend=settings.storage_backend,
-        local_root=settings.storage_local_root,
-    )
-    storage = create_storage_adapter(storage_config)
-
-    scene_responses = []
-    for scene in scenes:
-        keyframe_url = None
-        if scene.keyframe_asset_id:
-            keyframe_asset = repo.get_media_asset(scene.keyframe_asset_id)
-            if keyframe_asset:
-                keyframe_url = storage.get_presigned_download_url(keyframe_asset.storage_key)
-
-        scene_responses.append(SceneResponse(
-            scene_id=scene.id,
-            media_asset_id=scene.media_asset_id,
-            start_ms=scene.start_ms,
-            end_ms=scene.end_ms,
-            keyframe_asset_id=scene.keyframe_asset_id,
-            keyframe_url=keyframe_url,
-            labels=scene.labels,
-            created_at=scene.created_at,
-            updated_at=scene.updated_at,
-        ))
-
+    storage = _storage(settings)
+    scene_responses = [
+        _response(
+            settings,
+            storage,
+            media,
+            scene,
+            repo.get_media_asset(scene.keyframe_asset_id) if scene.keyframe_asset_id else None,
+        )
+        for scene in scenes
+    ]
     return SceneListResponse(
         scenes=scene_responses,
         total=total,
@@ -261,40 +274,55 @@ async def get_scene(
     media_asset_id: str,
     scene_id: str,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
 ):
     """Get a single scene by ID."""
-    get_media_asset_or_404(media_asset_id, workspace_id, repo)
-
-    scene = repo.get_scene(scene_id)
-    if scene is None or scene.media_asset_id != media_asset_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Scene not found",
-        )
-
+    media = get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    scene = _scene(repo, media, scene_id)
     settings = get_settings()
-    storage_config = StorageConfig(
-        backend=settings.storage_backend,
-        local_root=settings.storage_local_root,
-    )
-    storage = create_storage_adapter(storage_config)
-    keyframe_url = None
-    if scene.keyframe_asset_id:
-        keyframe_asset = repo.get_media_asset(scene.keyframe_asset_id)
-        if keyframe_asset:
-            keyframe_url = storage.get_presigned_download_url(keyframe_asset.storage_key)
+    frame = repo.get_media_asset(scene.keyframe_asset_id) if scene.keyframe_asset_id else None
+    return _response(settings, _storage(settings), media, scene, frame)
 
-    return SceneResponse(
-        scene_id=scene.id,
-        media_asset_id=scene.media_asset_id,
-        start_ms=scene.start_ms,
-        end_ms=scene.end_ms,
-        keyframe_asset_id=scene.keyframe_asset_id,
-        keyframe_url=keyframe_url,
-        labels=scene.labels,
-        created_at=scene.created_at,
-        updated_at=scene.updated_at,
+
+@router.get(
+    "/{scene_id}/keyframes/{frame_id}", response_class=Response, summary="Download a local keyframe"
+)
+def download_keyframe(
+    media_asset_id: str,
+    scene_id: str,
+    frame_id: str,
+    expires: int,
+    sig: str,
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    repo: SourceRepository = Depends(get_source_repo),
+) -> Response:
+    settings = get_settings()
+    if settings.storage_backend != "local":
+        raise HTTPException(404, "Keyframe not found")
+    verify_signature(settings, workspace_id, media_asset_id, scene_id, frame_id, expires, sig)
+    media = get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    scene = _scene(repo, media, scene_id)
+    frame = repo.get_media_asset(frame_id)
+    storage = _storage(settings)
+    if frame is None or not isinstance(storage, LocalFilesystemAdapter):
+        raise HTTPException(404, "Keyframe not found")
+    path = local_frame_path(storage, media, scene, frame)
+    if path is None:
+        raise HTTPException(404, "Keyframe not found")
+    try:
+        content = path.read_bytes()
+    except OSError:
+        raise HTTPException(404, "Keyframe not found") from None
+    return Response(
+        content,
+        media_type=f"image/{frame.container}",
+        headers={
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -308,81 +336,33 @@ async def retry_keyframe_extraction(
     scene_id: str,
     request: SceneKeyframeRetryRequest,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     repo: SourceRepository = Depends(get_source_repo),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
 ):
-    """Re-extract keyframe for a specific scene."""
-    media_asset = get_media_asset_or_404(media_asset_id, workspace_id, repo)
-
-    scene = repo.get_scene(scene_id)
-    if scene is None or scene.media_asset_id != media_asset_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Scene not found",
-        )
-
-    # Re-extract keyframe
-    import hashlib
-    from pathlib import Path
-
-    from app.db.models import MediaAsset
-    from app.services.keyframe_extractor import create_keyframe_extractor
-    from app.services.storage_adapter import StorageConfig, create_storage_adapter
-
+    media = get_media_asset_or_404(media_asset_id, workspace_id, repo)
+    scene = _scene(repo, media, scene_id)
+    try:
+        with sessions() as db:
+            check_scene_rights(db, workspace_id, media_asset_id)
+    except SceneRightsBlocked as exc:
+        raise HTTPException(403, str(exc)) from None
     settings = get_settings()
-    storage_config = StorageConfig(
-        backend=settings.storage_backend,
-        local_root=settings.storage_local_root,
-    )
-    storage = create_storage_adapter(storage_config)
-    video_path = Path(storage.get_file_path(media_asset.storage_key))
-    keyframe_extractor = create_keyframe_extractor()
-
-    keyframe_result = keyframe_extractor.extract_keyframe_at_scene_middle(
-        video_path,
-        scene.start_ms,
-        scene.end_ms,
-        format=request.keyframe_format,
-        quality=request.keyframe_quality,
-    )
-
-    # Store new keyframe
-    keyframe_storage_key = f"keyframes/{media_asset_id}/{scene_id}/retry.{request.keyframe_format}"
-    storage.store_file(keyframe_storage_key, keyframe_result.image_bytes)
-
-    # Create new keyframe MediaAsset
-    keyframe_asset = MediaAsset(
-        source_id=media_asset.source_id,
-        workspace_id=media_asset.workspace_id,
-        storage_key=keyframe_storage_key,
-        checksum=hashlib.sha256(keyframe_result.image_bytes).hexdigest(),
-        container=request.keyframe_format,
-        video_codec=request.keyframe_format,
-        audio_codec=None,
-        duration_ms=0,
-        width=keyframe_result.width,
-        height=keyframe_result.height,
-        bitrate=None,
-        fps=None,
-        audio_channels=None,
-        sample_rate=None,
-        validation_status="validated",
-    )
-    created_keyframe = repo.create_media_asset(keyframe_asset)
-
-    # Update scene
-    repo.update_scene_keyframe(scene_id, created_keyframe.id)
-    scene.keyframe_asset_id = created_keyframe.id
-
-    keyframe_url = storage.get_presigned_download_url(keyframe_storage_key)
-
-    return SceneResponse(
-        scene_id=scene.id,
-        media_asset_id=scene.media_asset_id,
-        start_ms=scene.start_ms,
-        end_ms=scene.end_ms,
-        keyframe_asset_id=scene.keyframe_asset_id,
-        keyframe_url=keyframe_url,
-        labels=scene.labels,
-        created_at=scene.created_at,
-        updated_at=datetime.utcnow(),
-    )
+    storage = _storage(settings)
+    if isinstance(storage, LocalFilesystemAdapter):
+        local_signing_key(settings)  # Refuse before mutating storage or metadata.
+    try:
+        frame = create_keyframe_extractor().extract_keyframe_at_scene_middle(
+            Path(storage.get_file_path(media.storage_key)),
+            scene.start_ms,
+            scene.end_ms,
+            format=request.keyframe_format,
+            quality=request.keyframe_quality,
+        )
+        replacement = replace_keyframe(sessions, storage, media, scene_id, frame)
+    except (OSError, RuntimeError, ValueError):
+        raise HTTPException(500, "Keyframe replacement failed") from None
+    current = _scene(repo, media, scene_id)
+    if current.keyframe_asset_id != replacement.id:
+        raise HTTPException(409, "Keyframe changed; reload the scene")
+    return _response(settings, storage, media, current, replacement)

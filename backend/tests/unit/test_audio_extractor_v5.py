@@ -95,7 +95,8 @@ class TestAudioExtractor:
     @pytest.mark.asyncio
     async def test_extract_audio_ffprobe_failure_raises(self, extractor):
         """Test ffprobe failure raises RuntimeError."""
-        with patch.object(extractor, '_get_duration', new_callable=AsyncMock) as mock_get_duration:
+        with patch.object(extractor, '_get_duration', new_callable=AsyncMock) as mock_get_duration, \
+             patch('pathlib.Path.exists', return_value=True):
             mock_get_duration.side_effect = RuntimeError("ffprobe failed")
 
             with pytest.raises(RuntimeError, match="ffprobe failed"):
@@ -105,7 +106,8 @@ class TestAudioExtractor:
     async def test_extract_audio_ffmpeg_failure_raises(self, extractor):
         """Test ffmpeg failure raises RuntimeError."""
         with patch.object(extractor, '_get_duration', new_callable=AsyncMock) as mock_get_duration, \
-             patch.object(extractor, '_run_ffmpeg', new_callable=AsyncMock) as mock_ffmpeg:
+             patch.object(extractor, '_run_ffmpeg', new_callable=AsyncMock) as mock_ffmpeg, \
+             patch('pathlib.Path.exists', return_value=True):
             mock_get_duration.return_value = 10000
             mock_ffmpeg.side_effect = RuntimeError("ffmpeg failed")
 

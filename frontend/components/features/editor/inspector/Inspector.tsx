@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { X, ChevronDown, ChevronUp, Trash2, Copy, Settings, Keyframe } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Trash2, Copy, Settings } from 'lucide-react';
 
 interface InspectorProps {
   className?: string;
@@ -122,7 +122,7 @@ function ClipInspectorPanel({
   onAddEffect: (effectId: string) => void;
   onRemoveEffect: (effectId: string) => void;
 }) {
-  const [expandedSections, setExpandedSections] = React.useState({
+  const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({
     transform: true,
     appearance: true,
     effects: true,
@@ -137,7 +137,7 @@ function ClipInspectorPanel({
   return (
     <div className="space-y-6">
       {/* Transform */}
-      <InspectorSection title="Transform" expanded={expandedSections.transform} onToggle={() => toggleSection('transform')}>
+      <InspectorSection title="Transform" expanded={expandedSections.transform ?? true} onToggle={() => toggleSection('transform')}>
         <div className="space-y-4">
           <InspectorRow label="Position">
             <div className="flex gap-2">
@@ -220,7 +220,7 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Appearance */}
-      <InspectorSection title="Appearance" expanded={expandedSections.appearance} onToggle={() => toggleSection('appearance')}>
+      <InspectorSection title="Appearance" expanded={expandedSections.appearance ?? true} onToggle={() => toggleSection('appearance')}>
         <div className="space-y-4">
           <InspectorRow label="Blend Mode">
             <SelectInput
@@ -252,7 +252,7 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Effects */}
-      <InspectorSection title="Effects" expanded={expandedSections.effects} onToggle={() => toggleSection('effects')}>
+      <InspectorSection title="Effects" expanded={expandedSections.effects ?? true} onToggle={() => toggleSection('effects')}>
         <div className="space-y-4">
           {/* Applied effects */}
           {clip.effects?.length > 0 && (
@@ -261,7 +261,7 @@ function ClipInspectorPanel({
               {clip.effects.map((effect: any) => (
                 <div key={effect.id} className="flex items-center justify-between p-3 bg-surface-100 dark:bg-surface-800 rounded-lg">
                   <div className="flex items-center gap-3">
-                    <Keyframe className="h-5 w-5 text-surface-500" />
+                                      <Settings className="h-5 w-5 text-surface-500" />
                     <div>
                       <p className="text-sm font-medium text-surface-900 dark:text-surface-100">{effect.name}</p>
                       <p className="text-xs text-surface-500">{effect.category}</p>
@@ -298,7 +298,7 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Audio */}
-      <InspectorSection title="Audio" expanded={expandedSections.audio} onToggle={() => toggleSection('audio')}>
+      <InspectorSection title="Audio" expanded={expandedSections.audio ?? true} onToggle={() => toggleSection('audio')}>
         <div className="space-y-4">
           <InspectorRow label="Volume">
             <SliderInput
@@ -346,7 +346,7 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Metadata */}
-      <InspectorSection title="Metadata" expanded={expandedSections.metadata} onToggle={() => toggleSection('metadata')}>
+      <InspectorSection title="Metadata" expanded={expandedSections.metadata ?? false} onToggle={() => toggleSection('metadata')}>
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
             <span className="text-surface-500">Duration</span>
@@ -374,7 +374,7 @@ function TrackInspectorPanel({
 }) {
   return (
     <div className="space-y-6">
-      <InspectorSection title="Track Settings" expanded={true}>
+      <InspectorSection title="Track Settings" expanded={true} onToggle={() => {}}>
         <div className="space-y-4">
           <InspectorRow label="Name">
             <input
@@ -435,7 +435,7 @@ function EffectInspectorPanel({
 }) {
   return (
     <div className="space-y-6">
-      <InspectorSection title={effect.name} expanded={true}>
+      <InspectorSection title={effect.name} expanded={true} onToggle={() => {}}>
         <div className="space-y-4">
           <InspectorRow label="Enabled">
             <CheckboxInput
@@ -504,7 +504,7 @@ function ProjectInspectorPanel({
 }) {
   return (
     <div className="space-y-6">
-      <InspectorSection title="Project Settings" expanded={true}>
+      <InspectorSection title="Project Settings" expanded={true} onToggle={() => {}}>
         <div className="space-y-4">
           <InspectorRow label="Name">
             <input

@@ -64,6 +64,12 @@
 | GET/PATCH | `/settings/workspace` | Workspace timezone, retention and owner settings |
 | GET | `/audit` | Audit history for rights, approval, provider and publishing |
 
+Scene detection, detection retry and keyframe re-extraction require an original linked to a source in the same workspace with a current `owned`, `authorized`, or `public_domain` declaration. A rights-policy denial on an otherwise scoped request returns 403; foreign assets still return 404. A durable delivery denied at execution fails before storage access with job error code `rights_declaration_blocked`. This processing check does not authenticate the development workspace header or cancel already-running processing.
+
+### Scene detection retry change — ING-004-R4 (approved 2026-11-29)
+
+`POST /api/v1/sources/{media_asset_id}/scenes/detect/retry` now requires `failed_job_id` (UUID). This intentionally breaks asset-only retry requests; clients must keep the failed submission receipt. Optional non-null overrides apply to the predecessor’s persisted detection parameters. Each failed durable job can have one successor. Identical effective parameters replay the same `202` queued receipt even after completion; a competing configuration or nonfailed predecessor returns `409`. A missing/malformed ID returns `422`; an unknown, legacy-only, wrong-kind, wrong-asset or wrong-workspace predecessor returns `404`. Poll the returned job ID for current durable state. Failed predecessors remain inspectable; retry a failed successor by naming it explicitly. Already-enqueued legacy work is not migrated.
+
 ## 3. Example: create processing job
 
 Request:

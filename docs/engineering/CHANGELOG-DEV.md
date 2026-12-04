@@ -1,4 +1,106 @@
+## 2026-12-04 — ING-004 §8 FFmpeg resource limits verified
+
+- Scope: NFR-008 and the resource-limit row of ING-004 §8, under approved CR-ING-004-STORAGE v1. This is not a change to AC-ING-004-009/010 or parent-slice acceptance.
+- Configured default limits are detection 300 s, keyframe extraction 60 s, FFprobe 30 s and address space 2048 MB. The services apply bounded `subprocess.run` timeouts; on POSIX, FFmpeg/FFprobe children receive `RLIMIT_AS`. Windows preserves timeout behavior and has no memory-ceiling claim.
+- Real POSIX evidence ran in WSL Ubuntu 24.04, Python 3.12, Ubuntu FFmpeg/FFprobe 6.1.1, isolated `/root/clipyantra-resource-venv`. From `/mnt/c/Users/imaja/Documents/ClipYantra/backend`, `/root/clipyantra-resource-venv/bin/python -B -m pytest -q -ra --tb=short -p no:cacheprovider tests/integration/test_ffmpeg_timeout_over_limit.py tests/integration/test_ffmpeg_memory_over_limit.py tests/unit/test_ffmpeg_subprocess_limits.py tests/unit/test_ffmpeg_subprocess_config.py` — **31 passed, 1 Windows-only skipped, 2 warnings in 16.55 s**, exit 0. The earlier equivalent run passed in 18.63 s before a lint-only exception-chaining edit.
+- The timeout tests require FFmpeg/FFprobe to connect to a stalled TCP input or read a POSIX FIFO, then observe `TimeoutExpired` for the configured executable. The memory tests use a deliberate 1 MB `RLIMIT_AS` and observe real loader failures (`failed to map segment from shared object`, `libav`, `.so.`). Direct detection/keyframe tests establish FFmpeg memory enforcement; the worker case reaches real FFprobe first. Worker failures record retry state, release the lease and persist zero scenes. These are real media subprocesses consumed through the durable in-process worker contract, not a deployed Docker worker.
+- A failed concurrent WSL run exposed a stalled-TCP fixture scheduling race: the subprocess timed out but the helper accept thread had not yet run. The fixture now accepts the already-queued connection after subprocess exit with a bounded server timeout. It still fails if no connection is made or if the subprocess returns instead of stalling; no production assertion was weakened. The old accept-thread mechanism could block test teardown for up to 30 seconds. A five-second accept timeout bounds that diagnostic path; actual successful timeout fixtures do not incur it.
+- Closely coupled regressions were repaired: audio missing input again raises `FileNotFoundError`; keyframe download tests use the source-scene route with an explicitly original asset; local keyframe-link TTL/signing settings are defined and documented without a real secret; PNG output explicitly selects `image2pipe` and the PNG encoder, mapping public quality 1–100 to compression 0–9. No frozen API schema was changed.
+- Full WSL suite, same environment and working directory: `/root/clipyantra-resource-venv/bin/python -B -m pytest -q -ra --tb=short -p no:cacheprovider` — **332 passed, 28 skipped, 13 warnings in 91.00 s**, exit 0 on the final source state. The preceding equivalent final-fixture run passed in 79.43 s.
+- Native Windows Python 3.14, FFmpeg/FFprobe 9.1 prepended to `PATH`: focused resource command using the same four modules — **24 passed, 8 skipped, 2 warnings in 5.28 s**, exit 0; then `python -B -m pytest -q -ra --tb=short -p no:cacheprovider` — **325 passed, 35 skipped, 13 warnings in 54.82 s**, exit 0 on the final source state. The preceding equivalent final-fixture run passed in 37.53 s.
+- Skips are **not run**, not passes: 27 PostgreSQL variants lack `CLIPYANTRA_TEST_POSTGRES_URL`, plus platform-specific cases. No live Redis, deployed worker/container, production authentication, remote storage or release verification was performed. The isolated WSL environment required manually installed `aiosqlite`, `boto3`, `greenlet` and `python-json-logger`, which are not declared in `backend/pyproject.toml`; reproducible dependency installation remains an open gap. The memory diagnostic assertion is glibc loader-specific, not portable to Alpine/musl.
+- Scoped Ruff for the resource implementation and tests passed, with existing Ruff configuration deprecation warnings; scoped byte-compilation passed. A broader file selection still reports unrelated pre-existing lint issues and is not a clean-repository claim.
+- Independent `verification-engineer` source review initially blocked closure on the then-pending full suite. After receiving the complete WSL and Windows results and re-reading the worker fixture, it verified the §8 resource-limit checkpoint for the approved scope, retaining deployed-container, PostgreSQL and dependency-reproducibility limitations. No agent accepted the parent slice. Authenticated workspace ownership, owner acceptance of ING-004-R5, and `ACCEPT SLICE ING-004` remain separate.
+
+## 2026-12-03 — ADR-001 approved (SupoClip pattern adoption, concept-only)
+
+- Product owner issued **APPROVE ADR-001**: SupoClip-inspired patterns adopted as independently designed concepts only.
+- Updated `engineering/adr/ADR-001-SUPOCLIP-INSPIRED-PATTERNS.md` to APPROVED v1; decision log D-001/D-002/D-003/D-005 marked approved, D-004 marked superseded by D-019, new D-023 records the approval.
+- No application code, dependencies, queue framework or ORM changed by this approval. Licence boundary unchanged: no SupoClip source reuse (licence unresolved per 13-SUPOCLIP-RESEARCH.md §5).
+
+## 2026-11-30 — ING-004 durable scene pipeline defect fixes (feature/defect-fixes-20261130)
+
+- Restored `app/services/scene_detection_job.py`, `app/api/v1/endpoints/scenes.py` and `app/dispatch_outbox.py` verbatim from baseline checkpoint commit 51b4066 (durable outbox worker, rights-gated endpoints, single versioned dispatch route).
+- Removed incompatible task-substitution blocks from integration fixtures (`conftest.py`, `test_scene_detection_replay.py`, `test_scene_retry.py`); tests now exercise the real eager-path task via `get_sync_session_factory` patching.
+- Rewrote `test_full_retry_retires_only_superseded_legacy_frames` to the baseline contract: legacy rerun through registered `detect_scenes_task` with `replace_legacy=True` in a fresh Celery registry (the hand-crafted `scene_detection_started` outbox event was rejected by durable `_inputs` by design).
+- Fixed Celery Proxy thread-local flake in `test_transcription_api_final.py`: whole-attribute patching of `transcribe_media_asset` / `retry_failed_transcription` task proxies instead of `.delay` attribute patching (app resolution in TestClient portal thread hit a real broker after scene tests).
+- Full backend suite: **299 passed, 29 skipped (postgres variants without CLIPYANTRA_TEST_POSTGRES_URL), 0 failed** (`python -m pytest tests -q`).
+- Removed 177 scratch/diagnostic scripts from the working tree.
+- Performed directly by Technical Manager after subagent invocations returned empty output; independent review still outstanding.
+
 # Development Change Log
+
+## 2026-11-29 — ING-004-R5 scene rights prerequisite verified
+
+- Detection and explicit retry now consult the stored source declaration in their reservation transaction. Durable and legacy execution and explicit keyframe retry check before media access. The source and original must share the scoped workspace. Missing, unknown or blocked declarations deny processing; workers record a terminal denial rather than retrying it. No dependency, migration or new authentication facility.
+- Test first: six initial SQLite cases failed before implementation (403 expected but 202 returned; revoked jobs reached storage). Updated the positive scene fixture with an owned declaration. Final full working-tree snapshot, Windows, disposable PostgreSQL 16.16 and SQLite, Celery memory transport, native FFmpeg/FFprobe: from `backend`, `python -B -m pytest -q -ra --tb=short -p no:cacheprovider tests` — **333 passed, 0 skipped, 8 warnings in 59.99 s**, exit 0. Scoped Ruff passed on five files and mypy on four runtime modules.
+- [Rights regressions](../../backend/tests/integration/test_scene_rights.py) cover the three eligible values, denial on detection/retry without new jobs or intents, removal or blocking after reservation, mismatched source workspace, legacy and keyframe retries. Enforcement is at admission and before execution, not continuous cancellation. Neither authenticated workspace ownership nor FFmpeg runtime resource enforcement was certified.
+
+## 2026-11-29 — ING-004 storage acceptance scope amended
+
+Applied [CR-ING-004-STORAGE v1](CR-ING-004-STORAGE-v1.md) to the slice, parent trace and handoff. Local-only storage acceptance relies on existing R2 evidence; no new implementation or test pass. Architecture, contracts, rights and worker resource obligations are unchanged.
+
+## 2026-11-29 — DEF-QE-ING-004-012 test isolation repair accepted
+
+Changed only the outbox test's Celery constructor to `set_as_current=False`. Prior fresh-process investigation reproduced both zero-call failures with one preceding test; reverse order passed. From `backend`, `python -B -m pytest -q --tb=short -p no:cacheprovider "tests/integration/test_job_outbox.py::test_atomic_rollback_outage_replay_and_restart[sqlite]" tests/integration/test_transcription_api_final.py::TestTranscriptionAPI::test_start_transcription_success tests/integration/test_transcription_api_final.py::TestTranscriptionAPI::test_retry_transcription` — 3 passed in 2.53 s, assertions unchanged. Ruff lint and format checks passed on the changed file.
+
+Full working-tree backend snapshot (no project `.env` or shared database files), Windows, isolated SQLite/PostgreSQL 16.16, memory Celery transport, native FFmpeg/FFprobe: `python -B -m pytest -q -ra --tb=short -p no:cacheprovider tests` — **317 passed, 0 failed, 0 skipped, 8 warnings in 46.27 s**, exit 0. No exclusions or fail-fast. AC-ING-004-012 passes; this is not parent acceptance or production verification.
+
+## 2026-11-29 — DEF-AUDIO-001 missing-input repair accepted
+
+Missing media now raises `FileNotFoundError` before temporary or requested output creation and before probing. Non-missing stat errors still go through the original probe path. Updated the older contradictory missing-file expectation and gave the existing probe/encoder failure cases actual input fixtures. Two focused missing-file regressions failed before repair. From `backend`, `python -B -m pytest -q -p no:cacheprovider --tb=short tests/unit/test_audio_extractor_fixed_v3.py tests/unit/test_audio_extractor_v5.py` — 34 passed in 0.71 s; scoped mypy passed. A separate native FFprobe check confirmed missing input left no output and an existing invalid MP4 still raised the FFprobe RuntimeError. Independent source review found no scoped implementation blocker. The full backend suite was not rerun for this repair.
+
+## 2026-11-29 — ING-004-R4 durable scene retry accepted
+
+- POST `/detect/retry` now requires the UUID of an authorized failed predecessor. Persist the successor and one dispatch intent atomically. Omitted parameters inherit the failed submission; identical effective configurations replay its receipt and different configurations conflict. Snapshot lineage/parameters live in the existing dispatch record. No migration, new dependency or new queue. Breaking request change documented in [the API contract](../04-API-CONTRACTS.md).
+- Confirmed red before repair: an asset-only retry returned 202 instead of 422. A second red check on both databases showed the obsolete predecessor row surviving successful replacement. After repair, from `backend` with isolated PostgreSQL 16.16 plus migrated SQLite: `python -m pytest -q --tb=short -p no:cacheprovider tests/integration/test_scene_retry.py tests/integration/test_scene_detection_replay.py tests/integration/test_job_outbox.py tests/integration/test_keyframe_persistence.py` — **37 passed, 0 skipped, 6 deprecation warnings in 23.07 s**. Includes three simultaneous HTTP retries, inherited parameters, simulated broker rejection and recovery through a Celery memory queue, redelivery, retry chaining, shared vs exclusive keyframes, and rollback on failed insert. No live Redis or full product suite run.
+- Independent source review prompted a controlled 409 for malformed stored configuration and additional regression checks on frame retirement/rollback. Scoped Ruff passed on three files; mypy passed on four runtime modules. Already-queued legacy work is unchanged. Stop new retry admissions and reconcile pending successors before rollback; do not resubmit outstanding work directly to Celery.
+
+## 2026-11-29 — ING-004-R3 scene range guard accepted
+
+The shared preparation path validates `0 <= start_ms < end_ms <= original.duration_ms` for the complete batch before extraction or publication. Deterministic violations fail without a retry or duration rewrite. No schema/API changes. Before repair all four new invalid-batch cases failed to detect an error. After repair, from `backend`: `python -m pytest -q -p no:cacheprovider --tb=short tests/integration/test_keyframe_persistence.py tests/integration/test_scene_detection_replay.py tests/unit/test_scene_detector.py -k 'not postgres'` — 19 passed, 11 deselected, 2 deprecation warnings in 7.62 s. PostgreSQL and full-suite verification were not run for R3. Scoped Ruff and worker mypy passed. Independent source review confirmed the guard precedes both durable and legacy scene writes; exact-end success is covered by the existing 2000 ms fixture.
+
+## 2026-11-29 — ING-004-R2 local keyframe delivery accepted
+
+- Migration `20261129_002` distinguishes originals from keyframes, journals cleanup before storage writes, refuses ambiguous backfills and refuses unsafe downgrade. The worker and replacement endpoint publish the metadata and scene link together. Original lookups retain their previous meaning. Local downloads use expiring HMAC-bound HTTP links; issuance and redemption are disabled outside trusted development/test configurations. No application dependency was added.
+- Red: SQLite regression at prior head produced two unlinked scenes. Green on Windows with isolated PostgreSQL 16.16, migrated SQLite, temporary storage and native FFmpeg/FFprobe 7.1: from `backend`, `python -m pytest -q --tb=short -p no:cacheprovider tests/integration/test_keyframe_download.py tests/integration/test_keyframe_persistence.py tests/integration/test_keyframe_migration.py tests/integration/test_scene_detection_replay.py tests/unit/test_keyframe_extractor.py tests/test_storage_adapter.py tests/test_config.py tests/test_source_repository.py tests/test_ing001_migration.py` — **79 passed, 0 skipped, 2 deprecation warnings in 24.23 s**. Exact image bytes and MIME types were verified through the mounted HTTP routes for default JPEG and explicit PNG. Each test used a generated video and two deterministic boundaries; this is not a full scene-detector or live broker deployment test.
+- Scoped Ruff passed on seven migration/service/test files; mypy passed on five runtime modules. Independent review prompted fixes for obsolete legacy frames, original-role checks, and per-item missing files. Final follow-up serialized competing legacy replacements and fenced PostgreSQL downgrade preflight. These last two race orderings were not directly stress-tested. No production authentication, remote storage, historical orphan sweep or full product-suite pass claimed.
+
+## 2026-11-29 — ING-004-R1 scene submission and worker replay accepted
+
+- Connected the existing scene POST, scoped status lookup and versioned Celery consumer to JOB-001. No migration, dependency or wire-schema change. The POST returns the original queued submission receipt even after success; GET reads current durable state. The worker uses a session factory, fences writes by job/lease and commits scene rows with successful completion.
+- Windows, disposable PostgreSQL 16.16 and migrated SQLite: from `backend`, `python -m pytest -q --tb=short -p no:cacheprovider tests/integration/test_scene_detection_replay.py tests/integration/test_job_outbox.py tests/unit/test_scene_detector.py tests/unit/test_keyframe_extractor.py` — 39 passed, 0 skipped, 2 deprecation warnings in 12.90 s. PostgreSQL simultaneous POSTs returned one receipt, job and intent. An in-memory broker delivered the actual named task envelope in process; deterministic analysis returned two scenes. Before/after-success replay and worker redelivery preserved the scene IDs with one analysis and one dispatch. Wrong workspace and missing media were also tested.
+- Independent verification reviewed AC-001/008 and confirmed the final replay test exercises the actual task. No live Redis deployment, FFmpeg E2E or full-suite result is claimed. Default keyframe persistence (one media asset per source constraint), ownership of legacy result-backend lookups, and the historical source-model/migration mismatch for `completion_idempotency_key` remain outside this repair. R1 is not acceptance of ING-004.
+
+## 2026-11-29 — JOB-001 foundation accepted
+
+- Added durable job/dispatch reservation, a bounded PostgreSQL lease-based dispatcher, CLI, migration `20261129_001`, and integration regressions. No scene endpoint or worker was changed. Alembic now uses asyncpg with a plain PostgreSQL URL and supports a supplied migration connection; the sync session factory selects the already-declared psycopg2 driver.
+- From `backend`, with `CLIPYANTRA_TEST_POSTGRES_URL` targeting a disposable authenticated PostgreSQL 16.16 cluster: `python -m pytest -q --tb=short -p no:cacheprovider tests/integration/test_job_outbox.py tests/integration/test_job_outbox_migration.py tests/test_ing001_migration.py tests/test_config.py tests/test_database_probe.py` — **22 passed, 0 skipped, 9.49 s**. Alembic also upgraded that cluster from base to head. Seeded upgrade/downgrade retained source, asset and scene rows on SQLite. The full product suite and production Redis were not run.
+- The first regression forces the event insert to fail, verifies zero rows from another session, submits during known broker rejection, replays, restarts the dispatcher, then reads exactly one message with the original job/event IDs from a Celery memory transport. The suite also covers reservation races, workspace isolation, stale acknowledgements, uncertain delivery and dead-letter exhaustion. No pre-implementation red run is claimed.
+- Independent source review identified a stale-clock acknowledgement race; the fix was independently rechecked and reproduced with a delayed PostgreSQL UPDATE. A redelivery can repeat a message but not allocate another logical job. Ruff lint/format passed on six new files; targeted mypy passed on all three new runtime modules. No new application dependency or deployment.
+
+## 2026-11-29 — ING-004-R1 prerequisite check (blocked)
+
+At `3e7b6c4`, ran Alembic `command.upgrade(Config('alembic.ini'), 'head')` from `backend` with its virtualenv and `DATABASE_URL` set to a fresh temporary SQLite file. All four revisions applied (exit 0); both the canonical and applied head were `84845e49c21c`. `sqlite_master` contained `alembic_version`, `media_assets`, `scenes`, `source_rights`, `source_videos`, `transcript_segments`, `transcripts` and `upload_sessions`; neither `processing_jobs` nor `outbox_events` exists. Tracked code search and the Celery worker schedule did not identify a durable outbox dispatcher. No shared database was touched. PostgreSQL concurrency and post-success scene replay were not run. R1 stopped as approved; no code or migration change.
+
+## 2026-11-29 — DEF-UI-004 card preview prop type repair accepted
+
+Declared the optional `className` already supported by the card preview. The [retest](DEFECT-LOG.md) confirms both scoped diagnostics cleared without changing emitted JavaScript.
+
+## 2026-11-29 — DEF-UI-003 library list repair accepted
+
+Removed the duplicate hook import and corrected the project-specific accessible name on the list's Duplicate button. The [component regression](../../frontend/tests/component/library.test.ts) uses the existing Jest runner with a test-only JSX transform; production TypeScript settings and dependencies are unchanged.
+
+## 2026-11-29 — DEF-UI-002 frontend import repair
+
+Repaired dashboard icon imports and editor entry points without adding packages, placeholder components or editor features. The [defect retest](DEFECT-LOG.md) separates the source repair from incomplete local package files and remaining TypeScript errors.
+
+## 2026-11-29 — Merge verification and defect triage
+
+- Reconciled the earlier ING-004 progress note with merge #5 (`3e7b6c4`), including the upload-completion response correction in `6938f5a`. No slice acceptance or release was inferred.
+- Backend checks run directly on Windows from `backend` (the verification agent returned no usable independent verdict): `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests\unit\test_scene_detector.py tests\unit\test_keyframe_extractor.py --tb=short --disable-warnings` — 25 passed in 1.48 s; `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests\test_sources.py::test_complete_upload_idempotent --tb=short --disable-warnings` — 1 passed, 1 warning in 1.43 s. No live worker, PostgreSQL migration, or full-suite verification claimed.
+- Reproduced the frontend checkbox compilation failure and the missing CI test entry points. Recorded their owners, commands and retest criteria in the [defect log](DEFECT-LOG.md) and linked them to the QE trace matrix.
+- Added the [current project state](../PROJECT_STATE.md) as a handoff index. Following an architect review, updated the Technical Manager agent to cross-check approval evidence, preserve human gates in every mode and consult the approved architecture and frozen contracts. Preserved the existing local agent rename and model selection.
 
 ## 2026-11-28 — ING-004 Scene Detection model/repository/config/migration
 
@@ -245,59 +347,3 @@
 - Complete backend suite: 29 tests passed.
 - Live PostgreSQL migration and live HTTP integration remain not run.
 - Independent review and `ACCEPT SLICE ING-001` remain pending.
-
-## 2026-11-24 — ING-001 ACCEPTED
-
-- **ACCEPT SLICE ING-001** received.
-- ING-001 status changed to ACCEPTED v1.
-- 29 focused backend tests passed (13 ING-001 specific).
-- No live PostgreSQL runtime required — SQLite upgrade/downgrade verified.
-- Next slice authorized with explicit `APPROVE SLICE <ID>` token.
-
-## 2026-11-26 — ING-002 implementation completed
-
-- **APPROVE SLICE ING-002** received (feature branch `feature/ING-002-ffprobe-storage`).
-- FFprobe validator implemented with 5 unsupported codecs, 2hr duration limit, corruption detection.
-- Storage adapters: LocalFilesystemAdapter (dev) + S3Adapter (prod/MinIO) with ABC interface.
-- SourceRepository: upload sessions with checksum, validation job creation, idempotent complete_upload.
-- API endpoints: POST /sources/uploads/complete (202 + job_id), POST /sources/uploads/presign, GET /sources/{id}/media-asset.
-- Source state machine: created → pending_upload → validating → ready|rejected|failed.
-- Test media fixtures: valid.mp4 (10s h264/aac), corrupt.mp4, long.mp4 (3hr), unsupported.mov.
-- ING-002 test suite: 65 specific tests pass (17 ffprobe_validator + 12 ingestion_job + 31 storage_adapter + 5 source_repository).
-- Full backend suite: 246 tests pass.
-- Bug fixes: source.id → source.source_id (2 locations), idempotency key storage/retrieval, checksum handling.
-
-## 2026-11-26 — ING-002 ACCEPTED
-
-- **ACCEPT SLICE ING-002** received.
-- ING-002 status changed to ACCEPTED v1.
-- All 10 ING-002 acceptance criteria verified with test evidence.
-- 246 backend tests pass; REQUIREMENTS-TRACEABILITY.csv updated with 25 ING-002 rows.
-- Changes committed to `feature/ING-002-ffprobe-storage` and pushed to origin.
-- Next slice authorized with explicit `APPROVE SLICE <ID>` token.
-
-## 2026-11-27 — ING-003 implementation verified and bugs fixed
-
-- **APPROVE SLICE ING-003** received (feature branch `feature/ING-003-transcription`).
-- All ING-003 core components already implemented:
-  - Transcription providers: WhisperX, Deepgram, Groq, OpenAI, NVIDIA NIM (5 providers)
-  - Capability registry with 6 routing policies (LOCAL_FIRST, CLOUD_FIRST, FASTEST, HIGHEST_QUALITY, COST_OPTIMIZED, QUALITY_COST_BALANCED)
-  - Audio extractor: FFmpeg-based 16kHz mono WAV extraction + 30min chunking with 30s overlap
-  - Transcription job: Celery task with full pipeline (extract → chunk → transcribe → merge → persist)
-  - Models: Transcript, TranscriptSegment with proper indexes and relationships
-  - API endpoints: 6 routes (transcribe, transcription status, retry, list transcripts, get transcript, transcript retry)
-  - Alembic migration: 20261126_003_ing003_transcripts.py creates transcripts/transcript_segments tables
-- Bug fixes applied:
-  - Fixed `source_record_id` → `source_id` in transcription_job.py (2 locations)
-  - Fixed indentation issues in transcription_job.py exception handler
-- Test suite: 239 tests pass (11 transcription API integration + 48 provider unit tests + 17 audio extractor + 16 capability registry + ING-001/002 tests)
-- All 10 ING-003 acceptance criteria verified with test evidence.
-
-## 2026-11-28 — ING-003 ACCEPTED
-
-- **ACCEPT SLICE ING-003** received.
-- ING-003 status changed to ACCEPTED v1.
-- All 10 ING-003 acceptance criteria verified with test evidence.
-- 239 tests pass; REQUIREMENTS-TRACEABILITY.csv updated with 14 ING-003 rows.
-- Documentation updated: ING-003.md with implementation evidence, PHASE-STATUS.md.
-- Ready for next slice: ING-004 (Scene Detection) or PROC-001 (Analysis).

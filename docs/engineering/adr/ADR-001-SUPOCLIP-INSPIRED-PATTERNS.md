@@ -1,7 +1,8 @@
 # ADR-001: SupoClip-Inspired Product and Architecture Patterns
 
-- **Status:** PROPOSED — not approved
+- **Status:** APPROVED v1
 - **Date:** 2026-11-22
+- **Approved:** 2026-12-03 — explicit `APPROVE ADR-001` from product owner
 - **Decision owners:** Product owner / engineering owner
 
 ## Context
@@ -38,4 +39,11 @@ More editor flexibility and reproducibility, but increased complexity in draft v
 
 ## Approval
 
-Pending: `APPROVE ADR-001`.
+**APPROVED v1** — explicit `APPROVE ADR-001` received 2026-12-03; recorded in `APPROVAL-LOG.md` and `DECISIONS.md` (D-023).
+
+Approval conditions:
+
+- Concepts only. No SupoClip source files, code blocks, prompts, UI assets, templates or fonts are copied; the upstream licence remains unresolved (see `13-SUPOCLIP-RESEARCH.md` §5 and `14-LICENSING-AND-THIRD-PARTY.md` §1).
+- Queue framework remains Redis/Celery (D-002, D-014); SQLAlchemy/Alembic remains the single schema owner (D-003). Any change requires a new ADR and explicit approval.
+- SSE adoption is governed by approved D-019 / ADR-006 in `02-ARCHITECTURE.md`; D-004 is superseded by D-019.
+- Any future source-reuse proposal stops for licence/legal review before implementation.

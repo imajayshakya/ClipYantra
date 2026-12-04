@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-interface User {
+export interface User {
   id: string;
   email: string;
   name: string;
@@ -13,7 +13,7 @@ interface User {
   updatedAt: string;
 }
 
-interface UserPreferences {
+export interface UserPreferences {
   theme: 'light' | 'dark' | 'system';
   density: 'comfortable' | 'compact';
   animations: boolean;
@@ -24,7 +24,7 @@ interface UserPreferences {
   notifications: NotificationPreferences;
 }
 
-interface NotificationPreferences {
+export interface NotificationPreferences {
   email: {
     projectUpdates: boolean;
     comments: boolean;
@@ -63,6 +63,7 @@ interface AuthActions {
   setError: (error: string | null) => void;
   updatePreferences: (preferences: Partial<UserPreferences>) => void;
   updateNotificationPreferences: (preferences: Partial<NotificationPreferences>) => void;
+  logout: () => void;
 }
 
 const defaultPreferences: UserPreferences = {
@@ -127,6 +128,15 @@ export const useUserStore = create<AuthState & AuthActions>()(
           isAuthenticated: false,
           error: null,
         }),
+
+            logout: () =>
+              set({
+                user: null,
+                accessToken: null,
+                refreshToken: null,
+                isAuthenticated: false,
+                error: null,
+              }),
 
       setLoading: (isLoading) => set({ isLoading }),
 

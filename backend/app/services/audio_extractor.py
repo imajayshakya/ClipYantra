@@ -66,6 +66,9 @@ class AudioExtractor:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         # Get media duration first
+        input_path = Path(input_path)
+        if not input_path.exists():
+            raise FileNotFoundError(f"Audio input not found: {input_path}")
         duration_ms = await self._get_duration(input_path)
 
         # Extract full audio to WAV
