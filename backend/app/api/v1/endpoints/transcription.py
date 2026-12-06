@@ -5,17 +5,22 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.db.models import MediaAsset, SourceRecord, Transcript, TranscriptSegment
+from app.api.dependencies import get_current_principal, get_current_workspace_id, get_db_session
+from app.db.job_repository import JobRepository, RetryConflict, RetryTargetNotFound
+from app.db.models import MediaAsset, Transcript, TranscriptSegment
 from app.db.session import get_db
 from app.schemas.transcription import (
     TranscribeRequest,
     TranscriptionJobStatusResponse,
+    TranscriptionRequest,
+    TranscriptionRetryRequest,
     TranscriptionStatusResponse,
     TranscriptListResponse,
     TranscriptResponse,
 )
-from app.services.transcription_job import retry_failed_transcription, transcribe_media_asset
+from app.services.auth import AuthPrincipal
 
 router = APIRouter(prefix="/media-assets", tags=["transcription"])
 
@@ -30,58 +35,36 @@ router = APIRouter(prefix="/media-assets", tags=["transcription"])
 async def start_transcription(
     media_asset_id: UUID,
     request: TranscribeRequest,
-    db: AsyncSession = Depends(get_db),
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: "AuthPrincipal" = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
 ) -> TranscriptionJobStatusResponse:
     """Start transcription job for a media asset."""
-    # Verify media asset exists
-    media_asset = await db.get(MediaAsset, str(media_asset_id))
-    if not media_asset:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"MediaAsset {media_asset_id} not found",
-        )
+    job_repo = JobRepository(sessions)
 
-    # Check source record status
-    source_record = await db.get(SourceRecord, media_asset.source_id)
-    if not source_record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"SourceRecord not found for MediaAsset {media_asset_id}",
-        )
-
-    # Check if already transcribed or in progress
-    if source_record.status in ("transcribing", "transcribed"):
-        # Check for existing transcript
-        result = await db.execute(
-            select(Transcript).where(Transcript.media_asset_id == str(media_asset_id))
-        )
-        existing_transcript = result.scalar_one_or_none()
-
-        if existing_transcript:
-            return TranscriptionJobStatusResponse(
-                transcript_id=existing_transcript.id,
-                media_asset_id=str(media_asset_id),
-                status=source_record.status,
-                progress_percent=100 if source_record.status == "transcribed" else 50,
-                started_at=existing_transcript.created_at,
-                completed_at=existing_transcript.updated_at if source_record.status == "transcribed" else None,
-            )
-
-    # Queue transcription task
-    task = transcribe_media_asset.delay(
-        media_asset_id=str(media_asset_id),
+    # Build transcription request schema
+    transcription_request = TranscriptionRequest(
         provider_hint=request.provider_hint,
         language=request.language,
         diarization=request.diarization,
         word_alignments=request.word_alignments,
     )
 
+    try:
+        job_id, identity_hash = job_repo.reserve_transcription(
+            workspace_id=workspace_id,
+            media_asset_id=str(media_asset_id),
+            request=transcription_request,
+            submitted_by_user_id=principal.user_id,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
     return TranscriptionJobStatusResponse(
+        job_id=job_id,
         media_asset_id=str(media_asset_id),
-        status="pending",
+        status="queued",
         progress_percent=0,
-        current_chunk=0,
-        total_chunks=None,
     )
 
 
@@ -93,12 +76,19 @@ async def start_transcription(
 )
 async def get_transcription_status(
     media_asset_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptionStatusResponse:
     """Get transcription status for a media asset."""
-    # Verify media asset exists
+    # Verify media asset exists and belongs to workspace
     media_asset = await db.get(MediaAsset, str(media_asset_id))
     if not media_asset:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"MediaAsset {media_asset_id} not found",
+        )
+    if media_asset.workspace_id != workspace_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"MediaAsset {media_asset_id} not found",
@@ -111,9 +101,6 @@ async def get_transcription_status(
         .order_by(Transcript.created_at.desc())
     )
     transcript = result.scalars().first()
-
-    # Get source record for status
-    source_record = await db.get(SourceRecord, media_asset.source_id)
 
     segment_count = 0
     total_duration_ms = 0
@@ -130,7 +117,7 @@ async def get_transcription_status(
 
     return TranscriptionStatusResponse(
         media_asset_id=str(media_asset_id),
-        source_status=source_record.status if source_record else "unknown",
+        source_status="transcribed" if transcript else "ready",
         transcript_id=transcript.id if transcript else None,
         provider=transcript.provider if transcript else None,
         model=transcript.model if transcript else None,
@@ -153,38 +140,68 @@ async def get_transcription_status(
 async def retry_transcription_endpoint(
     media_asset_id: UUID,
     request: TranscribeRequest,
-    db: AsyncSession = Depends(get_db),
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
 ) -> TranscriptionJobStatusResponse:
     """Retry transcription for a media asset."""
-    # Verify media asset exists
-    media_asset = await db.get(MediaAsset, str(media_asset_id))
-    if not media_asset:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"MediaAsset {media_asset_id} not found",
+    job_repo = JobRepository(sessions)
+
+    # First, find the failed job for this media asset
+    # We need to find the ProcessingJob that failed
+    from sqlalchemy import String, cast
+    from sqlalchemy import select as sql_select
+
+    from app.db.models import OutboxEvent, ProcessingJob
+
+    with sessions() as db:
+        failed_job = db.execute(
+            sql_select(ProcessingJob)
+            .join(OutboxEvent, OutboxEvent.aggregate_id == ProcessingJob.id)
+            .where(
+                ProcessingJob.workspace_id == workspace_id,
+                ProcessingJob.submitted_by_user_id == principal.user_id,
+                ProcessingJob.job_kind == "transcription",
+                ProcessingJob.status == "failed",
+                OutboxEvent.event_type == "job.dispatch",
+                cast(OutboxEvent.payload["media_asset_id"], String) == str(media_asset_id),
+            )
+            .order_by(ProcessingJob.created_at.desc())
+        ).scalars().first()
+
+        if not failed_job:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No failed transcription job found for this media asset",
+            )
+
+        # Build transcription request schema
+        transcription_request = TranscriptionRetryRequest(
+            failed_job_id=failed_job.id,
         )
 
-    # Check source record
-    source_record = await db.get(SourceRecord, media_asset.source_id)
-    if not source_record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"SourceRecord not found for MediaAsset {media_asset_id}",
-        )
-
-    # Check if in failed state
-    if source_record.status != "transcription_failed":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Can only retry failed transcriptions",
-        )
-
-    # Queue retry task
-    task = retry_failed_transcription.delay(str(media_asset_id))
+        try:
+            job_id, identity_hash = job_repo.reserve_transcription_retry(
+                workspace_id=workspace_id,
+                media_asset_id=str(media_asset_id),
+                request=transcription_request,
+                submitted_by_user_id=principal.user_id,
+            )
+        except RetryTargetNotFound:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No failed transcription job found for this media asset",
+            )
+        except RetryConflict as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
 
     return TranscriptionJobStatusResponse(
+        job_id=job_id,
         media_asset_id=str(media_asset_id),
-        status="pending",
+        status="queued",
         progress_percent=0,
     )
 
@@ -197,12 +214,13 @@ async def retry_transcription_endpoint(
 )
 async def list_transcripts(
     media_asset_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
     db: AsyncSession = Depends(get_db),
 ) -> list[TranscriptListResponse]:
     """List all transcripts for a media asset."""
-    # Verify media asset exists
+    # Verify media asset exists and belongs to workspace
     media_asset = await db.get(MediaAsset, str(media_asset_id))
-    if not media_asset:
+    if not media_asset or media_asset.workspace_id != workspace_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"MediaAsset {media_asset_id} not found",
@@ -239,12 +257,13 @@ async def list_transcripts(
 async def get_transcript(
     media_asset_id: UUID,
     transcript_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptResponse:
     """Get transcript by ID with all segments."""
-    # Verify media asset exists
+    # Verify media asset exists and belongs to workspace
     media_asset = await db.get(MediaAsset, str(media_asset_id))
-    if not media_asset:
+    if not media_asset or media_asset.workspace_id != workspace_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"MediaAsset {media_asset_id} not found",
@@ -272,6 +291,10 @@ async def get_transcript(
     )
     segments = result.scalars().all()
 
+    # Add sequence_index based on ordered segments
+    for idx, segment in enumerate(segments):
+        segment.sequence_index = idx  # type: ignore[attr-defined]
+
     return TranscriptResponse(
         id=transcript.id,
         media_asset_id=transcript.media_asset_id,
@@ -297,12 +320,15 @@ async def get_transcript(
 async def retry_transcription(
     media_asset_id: UUID,
     transcript_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptionJobStatusResponse:
     """Retry a failed transcription."""
-    # Verify media asset exists
+    # Verify media asset exists and belongs to workspace
     media_asset = await db.get(MediaAsset, str(media_asset_id))
-    if not media_asset:
+    if not media_asset or media_asset.workspace_id != workspace_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"MediaAsset {media_asset_id} not found",
@@ -321,18 +347,59 @@ async def retry_transcription(
             detail=f"Transcript {transcript_id} not found for MediaAsset {media_asset_id}",
         )
 
-    source_record = await db.get(SourceRecord, media_asset.source_id)
-    if not source_record or source_record.status != "transcription_failed":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Can only retry failed transcriptions",
+    # Find the failed job for this transcript
+    job_repo = JobRepository(sessions)
+
+    from sqlalchemy import select as sql_select
+
+    from app.db.models import OutboxEvent, ProcessingJob
+
+    with sessions() as db_sync:
+        failed_job = db_sync.execute(
+            sql_select(ProcessingJob)
+            .join(OutboxEvent, OutboxEvent.aggregate_id == ProcessingJob.id)
+            .where(
+                ProcessingJob.workspace_id == workspace_id,
+                ProcessingJob.submitted_by_user_id == principal.user_id,
+                ProcessingJob.job_kind == "transcription",
+                ProcessingJob.status == "failed",
+                OutboxEvent.event_type == "job.dispatch",
+                OutboxEvent.payload["media_asset_id"].astext == str(media_asset_id),
+            )
+            .order_by(ProcessingJob.created_at.desc())
+        ).scalars().first()
+
+        if not failed_job:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No failed transcription job found for this media asset",
+            )
+
+        transcription_request = TranscriptionRetryRequest(
+            failed_job_id=failed_job.id,
         )
 
-    # Queue retry task
-    task = retry_failed_transcription.delay(str(media_asset_id))
+        try:
+            job_id, identity_hash = job_repo.reserve_transcription_retry(
+                workspace_id=workspace_id,
+                media_asset_id=str(media_asset_id),
+                request=transcription_request,
+                submitted_by_user_id=principal.user_id,
+            )
+        except RetryTargetNotFound:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No failed transcription job found for this media asset",
+            )
+        except RetryConflict as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
 
     return TranscriptionJobStatusResponse(
+        job_id=job_id,
         media_asset_id=str(media_asset_id),
-        status="pending",
+        status="queued",
         progress_percent=0,
     )

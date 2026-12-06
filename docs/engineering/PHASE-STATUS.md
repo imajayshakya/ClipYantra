@@ -18,7 +18,7 @@
 | 09 Design approval | **APPROVED** | `docs/design/10-DESIGN-DECISIONS.md`, `docs/design/11-FULL-DESIGN-APPROVAL.md`, `docs/design/00-DESIGN-OVERVIEW.md` | **APPROVE DESIGN v1** ✓ |
 | 10 Contracts freeze | **APPROVED** | `docs/03-DATA-MODEL.md`, `docs/04-API-CONTRACTS.md`, `docs/contracts/CONTRACT-FREEZE.md` | **APPROVE CONTRACTS v1** ✓ |
 | 11 Placeholder scaffold | **COMPLETE** - placeholder-only structure | Approved contract/design skeleton; no business behavior or dependencies; Python compile check passed | `APPROVE SCAFFOLD v1` ✓ |
-| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** / **ING-004 IN PROGRESS** | ING-001: 29 tests pass; ING-002: 246 tests pass; ING-003: 239 tests pass; ING-004: Scene model + repository + config + migration done | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓; `APPROVE SLICE ING-004` ✓; `APPROVE SLICE PROC-001` ✓ |
+| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** / **ING-004 ACCEPTED** / **PROC-001 RECONCILED BLOCKED** / **DEF-ING-003-001 ACCEPTED** | ING-001: 29 tests pass; ING-002: 246 tests pass; ING-003: 239 tests pass; ING-004: current corrective Windows run 346 passed / 49 skipped; PROC-001: reconciliation v1 approved + NVIDIA API Catalog selected; prerequisites/readiness blocked. DEF-ING-003-001: accepted transcript repair (ORM alignment, owner/rights, durable retry, response compatibility, real-worker regression); 352 tests pass, all 6 ACs verified. | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓; `APPROVE SLICE ING-004` ✓; `ACCEPT SLICE ING-004` ✓; `APPROVE PROC-001 CONTRACT RECONCILIATION v1` ✓; `SELECT PROC-001 PROVIDER NVIDIA API CATALOG` ✓; `APPROVE SLICE DEF-ING-003-001` ✓; `ACCEPT SLICE DEF-ING-003-001` ✓ |
 
 ## 2026-11-29 verification checkpoint
 
@@ -127,6 +127,18 @@ This closes only the resource-limit checkpoint under CR-ING-004-STORAGE v1. Post
 ### ING-004-R5 acceptance and parent acceptance request — 2026-12-04
 
 The product owner issued `ACCEPT SLICE ING-004-R5`; the scoped declaration-gate repair is accepted. The same message issued `ACCEPT SLICE ING-004`, but parent acceptance was **not applied**: authenticated workspace-ownership evidence is still absent. See the [approval record](APPROVAL-LOG.md). No new tests or waiver claimed; release remains unauthorized.
+
+### CR-ING-004-OWNER-AUTH v1 corrective verification — 2026-12-05
+
+Active owner membership is enforced again by durable workers; revoked access cannot commit scene or keyframe results. Real login/membership, spoofing, outage, foreign-resource, legacy-delivery, retry and migration regressions are recorded in [execution evidence](CHANGELOG-DEV.md). The full Windows backend suite passed **346 tests with 49 skipped**, and selected Ruff checks passed. PostgreSQL and POSIX-only cases are not represented as passes.
+
+Independent `qa-reviewer` reran the focused checks and full suite and returned **PASS for the core implementation**, with no authorization, migration or secret-handling blocker. Its initial report incorrectly described the error envelope as top-level; after targeted source review it confirmed the nested `detail` shape and classified it as a bounded contract deviation requiring explicit product-owner resolution, not a waived requirement.
+
+### ING-004 authentication error correction and acceptance — 2026-12-05
+
+The product owner approved **ING-004 AUTH ERROR CONTRACT CORRECTION v1**. `AuthError` and its registered handler now return the top-level `ErrorResponse` required by CR-ING-004-OWNER-AUTH v1 decision 6. Independent `verification-engineer` source review returned **PASS** for the owner-authentication and error-envelope correction.
+
+The final Windows backend run passed **346 tests with 49 skipped**. The product owner then issued **ACCEPT SLICE ING-004**. Approved local-only storage and all unrun-test limitations remain unchanged. **PROC-001 has not started and requires prerequisite reconciliation; no release is authorized.**
 
 ## Update rules
 

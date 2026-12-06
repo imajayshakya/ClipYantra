@@ -8,18 +8,17 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from celery import Celery
-from fastapi.testclient import TestClient
-from pydantic import SecretStr
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
 from app.api.v1.endpoints import scenes as endpoints
 from app.db.models import MediaAsset, OutboxEvent, Scene
 from app.db.source_repository import SourceRepository
 from app.services import scene_detection_job as worker
 from app.services.keyframe_extractor import KeyframeExtractor, KeyframeResult
 from app.services.scene_detector import SceneBoundary, SceneDetector
+from celery import Celery
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 # Use shared fixtures from conftest
 from tests.integration.conftest import PATH
@@ -107,7 +106,10 @@ def test_download_link_returns_each_generated_image(
                 and fetched.headers["content-type"] == f"image/{image_format}"
             )
             assert fetched.content == expected[scene["start_ms"]]
-        assert client.get(link, headers={"X-Workspace-ID": "other"}).status_code in {401, 403, 404}
+        # Workspace headers have no authority over the signed resource identity.
+        assert client.get(link, headers={"X-Workspace-ID": "other"}).status_code == 200
+        unauthenticated = TestClient(client.app)
+        assert unauthenticated.get(link).status_code == 401
         assert client.get(link + "x").status_code in {400, 401, 403, 404, 422}
     from app.services import keyframe_links
 

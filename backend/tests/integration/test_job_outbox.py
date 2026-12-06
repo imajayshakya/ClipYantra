@@ -9,17 +9,16 @@ from threading import Barrier, Event
 from uuid import uuid4
 
 import pytest
-from alembic.config import Config
-from celery import Celery
-from sqlalchemy import create_engine, event, select
-from sqlalchemy.engine import Connection
-from sqlalchemy.orm import Session, sessionmaker
-
 from alembic import command
+from alembic.config import Config
 from app.db.job_repository import JobRepository
 from app.db.models import OutboxEvent, ProcessingJob
 from app.dispatch_outbox import celery_sender
 from app.services.outbox_dispatcher import OutboxDispatcher
+from celery import Celery
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Session, sessionmaker
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
@@ -68,7 +67,10 @@ def test_atomic_rollback_outage_replay_and_restart(sessions: sessionmaker[Sessio
 
     def reserve() -> str:
         return JobRepository(sessions).reserve(
-            "workspace", "scene_detection", "source/profile/config-v1"
+            "workspace",
+            "scene_detection",
+            "source/profile/config-v1",
+            submitted_by_user_id="fixture-owner",
         )
 
     try:
@@ -126,7 +128,9 @@ def test_reservation_race_and_exclusive_dispatch(sessions: sessionmaker[Session]
 
     def submit(_: int) -> str:
         barrier.wait(10)
-        return repo.reserve("one", "scene_detection", "asset-v1")
+        return repo.reserve(
+            "one", "scene_detection", "asset-v1", submitted_by_user_id="fixture-owner"
+        )
 
     with ThreadPoolExecutor(4) as pool:
         jobs = list(pool.map(submit, range(4)))
@@ -147,11 +151,16 @@ def test_reservation_race_and_exclusive_dispatch(sessions: sessionmaker[Session]
         assert first.result() == 1
     with sessions() as s:
         assert s.execute(select(OutboxEvent.status)).scalar_one() == "published"
-    assert repo.reserve("two", "scene_detection", "asset-v1") != jobs[0]
+    assert (
+        repo.reserve("two", "scene_detection", "asset-v1", submitted_by_user_id="fixture-owner")
+        != jobs[0]
+    )
 
 
 def test_stale_failed_ack_cannot_overwrite_recovery(sessions: sessionmaker[Session]) -> None:
-    job = JobRepository(sessions).reserve("one", "scene_detection", "v1")
+    job = JobRepository(sessions).reserve(
+        "one", "scene_detection", "v1", submitted_by_user_id="fixture-owner"
+    )
     now = datetime.now(UTC) + timedelta(seconds=1)
     deliveries = []
 
@@ -175,7 +184,9 @@ def test_stale_failed_ack_cannot_overwrite_recovery(sessions: sessionmaker[Sessi
 @pytest.mark.parametrize("sessions", ["postgres"], indirect=True)
 def test_ack_delayed_past_lease_cannot_publish(sessions: sessionmaker[Session]) -> None:
     engine = sessions.kw["bind"]
-    JobRepository(sessions).reserve("one", "scene_detection", "version-1")
+    JobRepository(sessions).reserve(
+        "one", "scene_detection", "version-1", submitted_by_user_id="fixture-owner"
+    )
     dispatcher = OutboxDispatcher(sessions, lambda *_: None, lease_seconds=1)
 
     def delay_ack(conn: Connection, cursor: object, sql: str, *args: object) -> None:
@@ -196,7 +207,7 @@ def test_ack_delayed_past_lease_cannot_publish(sessions: sessionmaker[Session]) 
 
 def test_exhaustion_is_not_reset_by_replay(sessions: sessionmaker[Session]) -> None:
     repo = JobRepository(sessions)
-    job = repo.reserve("one", "scene_detection", "v1")
+    job = repo.reserve("one", "scene_detection", "v1", submitted_by_user_id="fixture-owner")
     now = datetime.now(UTC) + timedelta(seconds=1)
 
     def reject(kind: str, j: str, e: str) -> None:
@@ -207,7 +218,7 @@ def test_exhaustion_is_not_reset_by_replay(sessions: sessionmaker[Session]) -> N
     assert dispatcher.run_batch() == 0
     now += timedelta(minutes=1)
     assert dispatcher.run_batch() == 1
-    assert repo.reserve("one", "scene_detection", "v1") == job
+    assert repo.reserve("one", "scene_detection", "v1", submitted_by_user_id="fixture-owner") == job
     now += timedelta(hours=1)
     assert dispatcher.run_batch() == 0
     with sessions() as s:

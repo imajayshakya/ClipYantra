@@ -1,4 +1,4 @@
-﻿"""ClipYantra FastAPI Application Factory."""
+"""ClipYantra FastAPI Application Factory."""
 
 from contextlib import asynccontextmanager
 
@@ -14,9 +14,12 @@ from app.api.v1.endpoints.health import set_database_probe
 from app.core.config import Settings, get_settings
 from app.core.exceptions import (
     ClipYantraException,
+    AuthError,
+    auth_error_handler,
     clipyantra_exception_handler,
     pydantic_validation_exception_handler,
     validation_exception_handler,
+    register_exception_handlers,
 )
 from app.core.logging import setup_logging
 from app.db.session import close_db, init_db
@@ -61,16 +64,7 @@ def create_app(
     )
 
     # Exception handlers
-    from app.core.exceptions import (
-        clipyantra_exception_handler,
-        validation_exception_handler,
-        pydantic_validation_exception_handler,
-    )
-    from fastapi.exceptions import RequestValidationError
-    from pydantic import ValidationError as PydanticValidationError
-    app.add_exception_handler(ClipYantraException, clipyantra_exception_handler)
-    app.add_exception_handler(RequestValidationError, validation_exception_handler)
-    app.add_exception_handler(PydanticValidationError, pydantic_validation_exception_handler)
+    register_exception_handlers(app)
 
     # Include API router
     app.include_router(api_router, prefix=settings.API_V1_STR)

@@ -9,6 +9,8 @@ from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.requests import Request
 
+from app.api.schemas import ErrorResponse
+
 
 class ClipYantraException(Exception):
     """Base exception for ClipYantra application."""
@@ -144,6 +146,55 @@ class MediaProcessingError(ClipYantraException):
         )
 
 
+class AuthError(ClipYantraException):
+    """Authentication/Authorization error with top-level ErrorResponse shape."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int,
+        headers: dict[str, str] | None = None,
+        details: dict[str, Any] | None = None,
+    ):
+        # Create the ErrorResponse shape at top level
+        error_response = ErrorResponse(
+            code=code,
+            message=message,
+            details=details or {},
+        ).model_dump(mode="json")
+
+        super().__init__(
+            message=message,
+            status_code=status_code,
+            error_code=code,
+            details=details or {},
+        )
+        # Store the pre-formatted error response for the handler
+        self.error_response = error_response
+        self.headers = headers or {}
+
+
+async def auth_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    """Handle AuthError with top-level ErrorResponse shape."""
+    if not isinstance(exc, AuthError):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Internal server error",
+                    "details": {},
+                },
+            },
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=exc.error_response,
+        headers=exc.headers,
+    )
+
+
 async def clipyantra_exception_handler(_: Request, exc: Exception) -> JSONResponse:
     """Handle ClipYantra exceptions."""
     if not isinstance(exc, ClipYantraException):
@@ -263,6 +314,7 @@ async def sqlalchemy_exception_handler(_: Request, exc: Exception) -> JSONRespon
 def register_exception_handlers(app: FastAPI) -> None:
     """Register all exception handlers with the FastAPI app."""
     app.add_exception_handler(ClipYantraException, clipyantra_exception_handler)
+    app.add_exception_handler(AuthError, auth_error_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(ValidationError, pydantic_validation_exception_handler)
     app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
