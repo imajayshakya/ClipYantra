@@ -9,7 +9,6 @@ Create Date: 2026-11-23
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-
 from alembic import op
 
 revision: str = "20261123_002"
@@ -37,7 +36,9 @@ def upgrade() -> None:
         sa.Column("fps", sa.Numeric(precision=6, scale=3), nullable=True),
         sa.Column("audio_channels", sa.Integer(), nullable=True),
         sa.Column("sample_rate", sa.Integer(), nullable=True),
-        sa.Column("validation_status", sa.String(length=32), nullable=False, server_default="pending"),
+        sa.Column(
+            "validation_status", sa.String(length=32), nullable=False, server_default="pending"
+        ),
         sa.Column("validation_error", sa.JSON(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
@@ -56,7 +57,7 @@ def upgrade() -> None:
         unique=False,
     )
 
-    # Add validation_job_id and media_asset_id to source_videos using batch mode for SQLite compatibility
+    # Add processing references using batch mode for SQLite compatibility.
     with op.batch_alter_table("source_videos") as batch_op:
         batch_op.add_column(sa.Column("validation_job_id", sa.String(length=36), nullable=True))
         batch_op.add_column(sa.Column("media_asset_id", sa.String(length=36), nullable=True))
@@ -70,8 +71,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("source_videos") as batch_op:
-        batch_op.drop_constraint("fk_source_videos_media_asset_id", type_="foreignkey")
+    # Recreate SQLite tables without relying on reflected foreign-key names.
+    with op.batch_alter_table("source_videos", recreate="always") as batch_op:
         batch_op.drop_column("media_asset_id")
         batch_op.drop_column("validation_job_id")
 

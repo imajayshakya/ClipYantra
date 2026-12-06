@@ -1,18 +1,78 @@
 # Slice PROC-001 — Analysis (Candidate Discovery & Ranking)
 
-**Status:** PLANNED — Awaiting `APPROVE SLICE PROC-001`
+**Status:** RECONCILED v1 APPROVED / PREREQUISITES BLOCKED — no implementation or live provider verification
 **Requirements baseline:** `APPROVE REQUIREMENTS v1`
 **Design artifacts:** `APPROVE UX v1`, `APPROVE VISUAL DIRECTION v1`, `APPROVE WIREFRAMES v1`, `APPROVE DESIGN SYSTEM v1`, `APPROVE DESIGN v1`
 **Architecture:** `APPROVE ARCHITECTURE v1`
 **Contracts:** `APPROVE CONTRACTS v1`
 **QE plan:** `APPROVE QE PLAN v1`
 **Scope IDs:** FR-014, FR-015, FR-016, FR-017, FR-018, NFR-001, NFR-002, NFR-006, NFR-008
-**Depends on:** ING-003 (ACCEPTED), ING-004 (PLANNED)
+**Depends on:** ING-003 (ACCEPTED; prerequisite repair proposed), ING-004 (ACCEPTED), JOB-001 (ACCEPTED)
 **Blocks:** PROC-002 (Candidate Generation), EDIT-001 (Clip Studio)
 **Owner:** Backend engineer + AI engineer
 **Estimated effort:** 5–7 days
 
 ---
+
+> **RECONCILED v1 — 2026-12-05:** `APPROVE PROC-001 CONTRACT RECONCILIATION v1 — <GEMINI | OPENAI | ANTHROPIC | NVIDIA API CATALOG>, SINGLE EVALUATION` and `SELECT PROC-001 PROVIDER NVIDIA API CATALOG` approve the reconciliation below. The frozen routes, candidate response, state machines, scoring fields, migration rules, checkpoints and retry semantics remain authoritative. NVIDIA API Catalog is the selected provider, not self-hosted NVIDIA NIM. One evaluation per proposed window is planned for each of the four profiles; no automatic fallback is approved. The original draft below is retained for change history and **must not be used as an implementation checklist**. Read [Reconciled implementation plan](#reconciled-implementation-plan-v1) first.
+>
+> **Prerequisites remain open:** transcript persistence is statically incompatible with the existing ORM and needs a real-worker regression; transcription endpoints also lack owner authorization. No implementation or live NVIDIA request has occurred. Frozen nullable scores permit deterministic candidates before provider readiness, but they do not satisfy the four-profile AI-evaluation outcome.
+
+## Reconciled implementation plan v1
+
+### Frozen boundary
+
+| Area | Reconciled decision |
+|---|---|
+| API | `POST /sources/{id}/process`, `GET /jobs/{id}`, `GET /jobs/{id}/events`, `GET /sources/{id}/candidates`; implement frozen `ProcessingJobCreateRequest` / `ProcessingJobResponse`, `CandidateResponse` / `CandidateListResponse` and `ErrorResponse`. No `/analysis/candidates` route family or detail/evaluation subroutes. |
+| Candidate | Use `candidate_id`, `source_video_id`, `start_source_ms`, `end_source_ms`, `category`, `status`, `score_breakdown`, `rationale`, `transcript_excerpt`, `provider_evaluations`. Score dimensions are `standalone`, `context`, `payoff`; they may be null and are not virality probabilities. |
+| States | Preserve frozen job, checkpoint and candidate states. Stage names are not new job states. No invented six-dimensional scores or arbitrary sorting/offset parameters. |
+| Routing | Preserve D-016 workspace → profile → job precedence and record routing resolutions. The ING-003 transcription registry is **not** a multimodal evaluation registry. Add a separate typed evaluation capability boundary; no transcription-provider changes are implied by the provider selection. |
+| Provider | NVIDIA API Catalog only; no self-hosted NIM alias or automatic provider fallback. Candidate model `nvidia/nemotron-nano-12b-v2-vl`, pending availability/credential/readiness verification. Transcript text plus representative keyframes, not full-video upload. |
+| Concurrency/retry | Reuse the durable job/outbox pattern with checkpoints, leases, owner/rights checks, immutable attempts and successor lineage. Never delete prior candidates or evidence on retry. Duplicate external evaluation must be bounded by a durable per-window request identity and bounded retries. |
+
+### Bounded first implementation stage after prerequisites
+
+1. Create only the frozen `clip_candidates`, `model_evaluations`, required routing-resolution and job-checkpoint relationships in an append-only Alembic migration, with workspace/source/range/index constraints. Do not extend an existing accepted migration or use subqueries in table check constraints.
+2. Implement the actual frozen process/job/candidate schemas and endpoints in `backend/app/schemas/processing.py` and `backend/app/api/v1/endpoints/processing.py`; register them in `backend/app/api/v1/api.py`. Preserve `items,total,next_cursor` pagination and authorization behavior.
+3. Add `ClipCandidate`, `ModelEvaluation`, routing-resolution/checkpoint ORM models in `backend/app/db/models.py`, scoped repository operations in `backend/app/db/candidate_repository.py`, and bounded candidate-analysis reservation support in `backend/app/db/job_repository.py`. `SUPPORTED_JOB_KINDS` currently permits only scene detection; change it deliberately.
+4. Add deterministic transcript/scene windowing in `backend/app/services/candidate_proposer.py`: use only segment timestamps/text and available scene boundaries; preserve source-relative milliseconds; validate source bounds; deduplicate overlaps deterministically. Do not claim audio peaks, topic classification, gaming events or visual/emotional understanding without implemented signals.
+5. Add `backend/app/services/candidate_analysis_job.py` and explicit worker registration using the accepted lease/checkpoint/owner/rights/commit-fencing pattern from `scene_detection_job.py`. Persist proposed candidates with null editorial scores and an honest deterministic rationale, or leave an unavailable provider stage failed/blocked with safe job evidence. Do not return fabricated successful evaluation.
+6. No new Python package is planned: existing `httpx` is sufficient for the eventual NVIDIA adapter. No dependency or token-estimation package is authorized.
+
+### NVIDIA verification — 2026-12-05
+
+| Fact / unknown | Evidence / consequence |
+|---|---|
+| Model/page | [Official model page](https://build.nvidia.com/nvidia/nemotron-nano-12b-v2-vl), model version `v1.0`, ID `nvidia/nemotron-nano-12b-v2-vl`. Page is present but a direct indexed listing previously did not include it; account availability must be checked before live use. |
+| Hosted API | [Official inference reference](https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-nano-12b-v2-vl-infer): `POST https://integrate.api.nvidia.com/v1/chat/completions`, bearer `NVIDIA_API_KEY`, chat-completion shape. |
+| Inputs/limits | Text/image/video input; text output. PNG/JPG/JPEG/WebP, at most 5 images, RGB/no alpha, minimum 32×32, 12-tile image layout, documented combined input/output 128K tokens. Transcript plus up to five representative keyframes is the bounded request shape. |
+| Language | Official model page says **English only**. Non-English evaluation is unsupported by this selected model and must not be inferred from training-data language descriptions. |
+| Structured output | Output is a string. No `response_format` declaration was found in the official inference page on 2026-12-05. Do not claim native JSON/schema enforcement. Validate complete untrusted responses against a strict schema, reject trailing/invalid content, and bound parsing/provider retries. |
+| Licence/terms | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) states commercial model use and no NVIDIA ownership claim on outputs, subject to its terms; the [API Trial Terms](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) govern the hosted trial. Model licensing is not a user-media rights clearance. |
+| Unresolved | No price, rate limit, retention/data-handling commitment, account entitlement, timeout budget or live smoke result is established. These are blockers to a paid/live provider call, not reasons to invent defaults. |
+
+A separate `NVIDIA_API_CATALOG_*` configuration and encrypted/secret-reference boundary is required for implementation; existing self-hosted `NVIDIA_NIM_*` transcription settings are not proof of API Catalog configuration. Credentials must never enter prompts, job payloads, logs or client responses.
+
+### Verification matrix before AI acceptance
+
+| Test scope | Required outcome |
+|---|---|
+| Frozen schemas/routes | Exact fields, strict unknown-field behavior, `202` status/events links, pagination envelope, safe top-level errors and no invented routes. |
+| Authorization/rights | Real owner authentication, foreign-resource 404, rights denial 403 at admission and before provider/storage access, revoked-owner worker refusal. |
+| Proposal | Source-relative segment/scene boundary cases, empty/short transcript, duration bounds, overlapping deduplication and all four profile request values without invented language support. |
+| NVIDIA adapter (mocked) | Valid transcript/keyframe payload, one call per window, unsupported-language refusal, strict malformed/partial JSON rejection, timeout/429/5xx classification, bounded retry, usage metadata and no secret leakage. |
+| Durability | Idempotent process reservation, checkpoint resume, lost lease fencing, cancellation, successor retry preserving earlier candidates/evaluations, and no duplicate external request for an already committed window. |
+| Migration/integration | SQLite clean upgrade/downgrade and PostgreSQL integration when configured; actual worker-to-API retrieval. Focused tests followed by full backend suite and relevant static checks. |
+| Live readiness | Optional explicitly configured smoke test only after language, entitlement, terms, cost/rate/timeout and data-handling decisions are recorded. Mocked success is not hosted-provider verification. |
+
+### Gate
+
+The reconciliation is approved; implementation of the full AI-evaluation outcome is **BLOCKED** by the transcript prerequisite and NVIDIA language/readiness unknowns. Deterministic persistence may proceed only after a separate prerequisite repair is explicitly approved. A future provider smoke test does not constitute acceptance of PROC-001.
+
+---
+
+## Original draft (superseded; retained for change history)
 
 ## 1. Slice overview
 

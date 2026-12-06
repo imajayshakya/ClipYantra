@@ -67,7 +67,7 @@ Retest: both audio modules passed (34 tests), including no output allocation, no
 
 Owner: Backend/media, P1 (AC-ING-004-012). `TestAudioExtractor.test_extract_audio_missing_file_raises` failed in the full backend run and the three-selector rerun: expected `FileNotFoundError`; got `RuntimeError` wrapping FFprobe's missing-file diagnostic. The extractor creates an output directory and probes duration before verifying the input exists. Retest with an available FFprobe, preserve actual probe-error behavior, and rerun the full regression gate. No production code or tests changed during verification.
 
-### DEF-ING-004-RIGHTS — scene detection does not require a recorded source rights declaration (R5 verified; pending acceptance)
+### DEF-ING-004-RIGHTS — scene detection does not require a recorded source rights declaration (resolved; R5 accepted 2026-12-04)
 
 **Retest:** The [R5 regressions](../../backend/tests/integration/test_scene_rights.py) now reject ineligible requests and fail queued work before accessing storage. Full backend run passed; see [evidence](CHANGELOG-DEV.md). The following is the original failure.
 
@@ -79,9 +79,39 @@ Owner: Backend/media, P1 (AC-ING-004-012). `TestAudioExtractor.test_extract_audi
 
 The real subprocess timeout assertions passed, but concurrent WSL runs intermittently failed teardown because the helper accept thread had not observed the already-connected FFmpeg/FFprobe client before teardown released it. The listener now uses its connection backlog and a bounded accept after the subprocess exits, retaining the requirement that the correct executable actually connected and stalled. A failed full WSL run was not counted as evidence. The final focused POSIX run passed 31 tests with one Windows-only skip; complete WSL and Windows suites passed. See [exact evidence](CHANGELOG-DEV.md). This fixture repair does not establish deployed-worker or authenticated workspace behavior.
 
+### DEF-ING-004-AUTH-ERROR-CONTRACT — authentication errors were nested under `detail` (resolved 2026-12-05)
+
+**Resolution:** The product owner approved **ING-004 AUTH ERROR CONTRACT CORRECTION v1**. `AuthError` and its registered exception handler now return the top-level `ErrorResponse` required by CR-ING-004-OWNER-AUTH v1 decision 6 from [auth endpoints](../../backend/app/api/v1/endpoints/auth.py) and [bearer resolution](../../backend/app/api/dependencies.py). Focused assertions cover authentication failure and authorization-store outage; the full Windows backend suite passed **346 tests with 49 skipped**, and independent `verification-engineer` review returned PASS. PostgreSQL variants and POSIX-only cases were not run for this delta. No global error-envelope change was made. Original reproduction follows.
+
+The approved CR-ING-004-OWNER-AUTH v1 decision 6 requires the existing top-level `ErrorResponse` for authentication and authorization-store errors. [Auth endpoints](../../backend/app/api/v1/endpoints/auth.py) and [bearer resolution](../../backend/app/api/dependencies.py) serialized `app.api.schemas.ErrorResponse` into `HTTPException.detail`, producing `{"detail":{"code","message","details","request_id"}}` instead. Existing tests asserted this nested behavior; passing them did not establish contract compliance.
+
+### DEF-ING-004-OWNER-AUTH-REGRESSION — stale identity fixtures and membership recheck (resolved locally 2026-12-05)
+
+Owner-authentication changes exposed outdated repository fixtures, tests that incorrectly trusted `X-Workspace-ID`, and a durable worker query that omitted active membership status. Fixtures now supply explicit submitting owners; worker authorization requires active membership; spoofing and revocation tests assert bearer-only authority. Focused coverage adds login/authorization-store outages, exact foreign-resource denial, non-owner membership constraints and predecessor-scoped durable keyframe retry.
+
+A full-chain SQLite downgrade also failed when ING-002 attempted to drop a foreign-key name already removed by a later migration. ING-002 now drops its two columns through table recreation without separately naming that constraint. Full Windows backend retest: **346 passed, 49 skipped**, exit 0; selected Ruff checks passed. PostgreSQL and POSIX-only cases were not run for this corrective delta. This is technical regression resolution, not parent-slice acceptance or production identity assurance.
+
 ### DEF-QE-RESOURCE-DEPS — isolated POSIX test dependencies are not reproducible from the manifest (open, P1)
 
 The isolated WSL environment required manual installation of `aiosqlite`, `boto3`, `greenlet` and `python-json-logger` in addition to declared dependencies. These omissions were not hidden by editing `backend/pyproject.toml` without a scoped dependency decision. Exact passing results are recorded in [the execution evidence](CHANGELOG-DEV.md), but a fresh install from the manifest has not reproduced that environment. Determine which runtime/test extras should declare these packages and their compatible versions before relying on a clean-environment run.
+
+### DEF-ING-003-001 — transcript worker ORM construction mismatch and unprotected transcription boundary (APPROVED / IN PROGRESS, 2026-12-05)
+
+**Owner:** Backend/transcription. **Severity:** S1 High / P1. **Affected:** FR-013, AC-ING-003, NFR-003, CON-001.
+
+**Static evidence:** [transcription_job.py](backend/app/services/transcription_job.py) near lines 195–229 constructs `Transcript` and `TranscriptSegment` ORM objects with fields that do not exist on the persisted model:
+
+- `Transcript` receives `provider_name`, `model_id`, `segment_count`, `total_duration_ms`, `provider_metadata`; the ORM/migration define `provider`, `model`, `source_id`, `workspace_id`, `status`, `version`, `validation_error`.
+- `TranscriptSegment` receives `sequence_index` and `words`; the ORM defines `word_alignments` JSONB. `SegmentResult.words` is a provider dataclass alias, not an ORM column. Word alignments must be serialized before JSON persistence.
+- Required `source_id` and `workspace_id` associations are omitted.
+
+**Additional authorization gap:** existing transcription routes lack `get_current_principal` / `get_current_workspace_id`; foreign-resource/workspace scoping is not equivalent to the accepted scene-route protections. The worker lacks owner/rights recheck, lease/checkpoint and commit-fencing patterns. `JobRepository.SUPPORTED_JOB_KINDS` permits only `scene_detection`; extending it for transcription or candidate analysis must be deliberate and tested.
+
+**Impact:** The frozen API tests in [test_transcription_api_final.py](backend/tests/integration/test_transcription_api_final.py) (11 passed) mock Celery dispatch and do not exercise real worker persistence; they cannot detect this mismatch. The focused API run succeeds but the actual worker would fail on ORM construction.
+
+**Approved repair slice:** [DEF-ING-003-001.md](../slices/DEF-ING-003-001.md) includes ORM field alignment, word-alignment serialization, owner/rights enforcement, durable retry lineage, response compatibility projections and a failing real-worker regression before changes. Six measurable acceptance criteria are defined.
+
+**Required retest:** After repair implementation, run focused worker persistence tests, API tests with real worker execution, authorization/revocation cases and migration verification. Independent `verification-engineer` review required. Product owner must issue `ACCEPT SLICE DEF-ING-003-001` after verification.
 
 ## Historical resolutions
 

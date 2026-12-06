@@ -1,3 +1,40 @@
+## 2026-12-05 — PROC-001 contract reconciliation and NVIDIA API Catalog selection (documentation only)
+
+- Explicit owner approvals recorded:
+  - `APPROVE PROC-001 CONTRACT RECONCILIATION v1 — <GEMINI | OPENAI | ANTHROPIC | NVIDIA API CATALOG>, SINGLE EVALUATION`
+  - `SELECT PROC-001 PROVIDER NVIDIA API CATALOG`
+- Reconciled plan added to [PROC-001.md](../slices/PROC-001.md#reconciled-implementation-plan-v1): frozen processing/job/SSE/candidate routes, three nullable editorial scores, four content profiles, one evaluation per candidate, durable attempts/checkpoints/leases, non-destructive retry. D-016 routing and CONTRACT-FREEZE v1 remain authoritative.
+- Official NVIDIA API Catalog documentation verified 2026-12-05 for candidate model `nvidia/nemotron-nano-12b-v2-vl`:
+  - Hosted endpoint `https://integrate.api.nvidia.com/v1/chat/completions`, Bearer API key.
+  - Text, image and video input; text output. English only.
+  - Maximum five images, PNG/JPG/JPEG/WebP, RGB, min 32×32, documented 12-tile layout, combined 128K context.
+  - NVIDIA Open Model License and API Trial Terms referenced; commercial model use and no output ownership claim stated.
+- **Readiness gaps explicitly unresolved:** hosted account entitlement, structured-JSON/schema guarantee, current pricing/rate limits, timeout budget, data-retention behavior, non-English evaluation, live smoke test. These block provider implementation and PROC-001 acceptance.
+- PROC-001 status: **RECONCILED v1 APPROVED / PREREQUISITES BLOCKED**. No implementation, live request, tests or acceptance.
+
+## 2026-12-05 — DEF-ING-003-001 transcript prerequisite repair proposed (documentation only)
+
+- Static evidence confirms worker ORM field mismatch in [transcription_job.py](backend/app/services/transcription_job.py): `Transcript`/`TranscriptSegment` constructors use `provider_name`, `model_id`, `segment_count`, `total_duration_ms`, `provider_metadata`, `sequence_index`, `words` — fields that do not exist on the persisted model. Required `source_id` and `workspace_id` omitted. Word alignments must be serialized to JSONB.
+- Additional authorization/durability gap: transcription routes lack owner/workspace dependencies; worker lacks owner/rights recheck, lease/checkpoint/retry. `JobRepository.SUPPORTED_JOB_KINDS` permits only `scene_detection`.
+- Focused transcription API tests (11 passed) mock Celery dispatch and do not exercise real worker persistence.
+- Proposed bounded repair slice documented at [DEF-ING-003-001.md](../slices/DEF-ING-003-001.md) with six measurable acceptance criteria, non-goals, rollback and explicit approval request.
+- **No repair implementation authorized.** Awaiting `APPROVE SLICE DEF-ING-003-001`.
+
+## 2026-12-05 — ING-004 authentication error correction and parent acceptance
+- Independent `verification-engineer` source review returned **PASS** for the owner-authentication and error-envelope correction, with no blocker. This is technical verification, not production deployment assurance.
+- Product owner issued **ACCEPT SLICE ING-004**. Acceptance retains the approved local-only storage scope. PostgreSQL variants and POSIX-only cases were not run for this corrective delta; skipped cases are not passes. Acceptance does not settle PROC-001 prerequisites or authorize release.
+- Final Windows validation after the correction: from `backend`, `.venv/Scripts/python.exe -m pytest tests -q` — **346 passed, 49 skipped, 14 warnings in 96.72 s**, exit 0.
+
+## 2026-12-05 — CR-ING-004-OWNER-AUTH v1 corrective regression evidence
+
+- Durable worker ownership now requires an active owner membership, including rechecks after reservation. Repository fixtures explicitly submit the synthetic fixture owner; spoofed workspace headers cannot replace bearer identity or revoke a valid signed keyframe link. Login and authorization-store outage cases are covered, and foreign retry denial asserts only 404 without resource disclosure.
+- JWT signing and bootstrap-owner password values are excluded from settings representations. Full-chain SQLite downgrade recreates `source_videos` while dropping its ING-002 columns, without depending on an already-removed named foreign key. Migration coverage preserves existing sources and verifies no implicit user assignment, duplicate-membership rejection and non-owner-role rejection.
+- The durable keyframe retry regression now exercises `reserve_retry()` and the v1 consumer. It preserves unrelated legacy results and retires only the failed predecessor's unreferenced derived frames; it no longer uses the disabled legacy `detect_scenes_task` retry flow.
+- Final Windows native run from `backend`: `.venv/Scripts/python.exe -m pytest tests -q` — **346 passed, 49 skipped, 14 warnings in 122.31 s**, exit 0. PostgreSQL variants were **not run** without `CLIPYANTRA_TEST_POSTGRES_URL`; POSIX-only worker cases remain skipped on Windows. An earlier run had one FFmpeg stalled-socket observation failure, which passed in isolated and combined resource-test reruns; the subsequent complete suite passed with no fixture change.
+- Final selected Ruff check and format check passed on all ten changed Python files using `uv tool run --from ruff`; only existing configuration deprecation warnings remain. No new dependency was added.
+- Independent `qa-reviewer` reran the focused tests and complete suite with the same **346 passed, 49 skipped** result. It returned PASS for the core implementation after correcting its initial mistaken error-envelope description. The nested HTTP `detail` envelope remains a bounded contract deviation requiring explicit product-owner resolution.
+- This evidence does not accept parent ING-004, authorize PROC-001, verify PostgreSQL for this delta or reconcile the approved top-level `ErrorResponse` decision with the existing nested HTTP `detail` envelope. No production deployment, public-login readiness or remote-storage claim is made.
+
 ## 2026-12-04 — ING-004 §8 FFmpeg resource limits verified
 
 - Scope: NFR-008 and the resource-limit row of ING-004 §8, under approved CR-ING-004-STORAGE v1. This is not a change to AC-ING-004-009/010 or parent-slice acceptance.

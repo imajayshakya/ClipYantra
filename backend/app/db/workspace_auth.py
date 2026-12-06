@@ -1,9 +1,8 @@
 """Current owner authorization for durable processing; no bearer tokens in workers."""
 
+from app.db.models import ProcessingJob, User, WorkspaceMember
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
-from app.db.models import ProcessingJob, User, WorkspaceMember
 
 
 class WorkspaceAuthorizationBlocked(PermissionError):
@@ -21,6 +20,7 @@ def check_job_workspace_owner(db: Session, job: ProcessingJob) -> None:
             User.is_active.is_(True),
             WorkspaceMember.workspace_id == job.workspace_id,
             WorkspaceMember.role == "owner",
+            WorkspaceMember.is_active.is_(True),
         )
     )
     if authorized is None:

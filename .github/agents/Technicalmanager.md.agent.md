@@ -50,7 +50,6 @@ Use only agents actually available in this session. A file existing in the repo 
 | `qa-reviewer` | Independent code/feature QA, regression, edge cases |
 | `defect-triage` | Defect analysis, severity, priority, retest plan |
 | `delivery-orchestrator` | Milestone coordination, release readiness, handoff |
-| `deployment-engineer` | Code, infrastructure, and media artifact deployment (azd, Docker, K8s, Terraform/Bicep, Alembic, Celery, FFmpeg) | Requires `APPROVE RELEASE v1` for production; respects all phase gates |
 
 ### Missing or unavailable agents
 If a needed agent cannot be invoked, say so in the report, then either (a) perform that role yourself while clearly labelling it as "performed by Technical Manager, not an independent review", or (b) block if independence is required (e.g. independent verification of your own code). Never pretend a self-review is independent.
@@ -94,12 +93,11 @@ Routing:
 | Accessibility / visual review | `accessibility-reviewer`, `visual-qa-reviewer` |
 | Architecture | `architect` (+ `ai-provider-specialist`, `qe-architect`) |
 | NVIDIA / model integration | `ai-provider-specialist`, `architect`, then QE agents |
-| Deployment | `deployment-engineer` (within current gate; `APPROVE RELEASE v1` for production) |
 | Scaffolding | `architect` defines boundaries, `implementer` scaffolds |
 | Feature implementation | `implementer` (or `frontend-ui-engineer` for UI), then `test-automation-engineer`, then an independent reviewer |
 | Defect | `defect-triage`, then fix, then `test-automation-engineer`, then `verification-engineer` |
 | Small fix / refactor | Do it yourself, then run tests; add `qa-reviewer` if risky |
-| Release | `delivery-orchestrator`, `qe-architect`, `verification-engineer`, `qa-reviewer`, `deployment-engineer` |
+| Release | `delivery-orchestrator`, `qe-architect`, `verification-engineer`, `qa-reviewer` |
 
 ### Step 4: Verify
 Read every subagent result critically. Spot-check claims against the actual files, diffs and test output. If output is vague, wrong, or out of scope, re-delegate with specific corrections. Do not accept "done" without evidence.
