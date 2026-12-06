@@ -8,15 +8,22 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.config import Config
+from app.db.job_repository import JobRepository
+from app.db.models import (
+    MediaAsset,
+    OutboxEvent,
+    SourceRecord,
+    SourceRights,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
+from app.schemas.scene import SceneDetectionRequest
 from celery import Celery
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
-
-from alembic import command
-from app.db.job_repository import JobRepository
-from app.db.models import MediaAsset, OutboxEvent, SourceRecord, SourceRights
-from app.schemas.scene import SceneDetectionRequest
 
 
 @contextmanager
@@ -73,6 +80,17 @@ def real_worker(
     sessions = sessionmaker(engine)
     try:
         with sessions.begin() as db:
+            db.add_all(
+                [
+                    Workspace(id="one", name="Fixture Workspace"),
+                    User(
+                        id="fixture-owner",
+                        email="resource-fixture@example.com",
+                        password_hash="synthetic-not-a-login-credential",
+                    ),
+                    WorkspaceMember(workspace_id="one", user_id="fixture-owner", role="owner"),
+                ]
+            )
             db.execute(
                 SourceRecord.__table__.insert().values(
                     id="source",
@@ -94,6 +112,7 @@ def real_worker(
                     width=320,
                     height=240,
                     duration_ms=2000,
+                    asset_role="original",
                 )
             )
         if media_path is None and create_media:
@@ -118,7 +137,10 @@ def real_worker(
                 timeout=30,
             )
         job_id, _ = JobRepository(sessions).reserve_detection(
-            "one", "asset", SceneDetectionRequest(extract_keyframes=False)
+            "one",
+            "asset",
+            SceneDetectionRequest(extract_keyframes=False),
+            submitted_by_user_id="fixture-owner",
         )
         with sessions() as db:
             event_id = db.scalar(

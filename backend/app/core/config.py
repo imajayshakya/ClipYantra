@@ -1,4 +1,4 @@
-﻿"""ClipYantra Configuration Settings."""
+"""ClipYantra Configuration Settings."""
 
 import re
 from functools import lru_cache
@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class ConfigurationError(ValueError):
     """Raised when configuration is invalid or malformed."""
+
     pass
 
 
@@ -56,6 +57,7 @@ class Settings(BaseSettings):
     secret_key: str = Field(
         default="your-secret-key-change-in-production",
         description="Secret key for JWT tokens",
+        repr=False,
     )
     algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=30, gt=0, le=60)
@@ -63,13 +65,19 @@ class Settings(BaseSettings):
     auth_token_issuer: str = "clipyantra-local"
     auth_token_audience: str = "clipyantra-api"
     bootstrap_owner_email: str | None = None
-    bootstrap_owner_password: str | None = None
+    bootstrap_owner_password: str | None = Field(default=None, repr=False)
 
     @model_validator(mode="after")
     def validate_authentication_configuration(self) -> "Settings":
         if self.app_env.lower() == "production":
-            if self.secret_key == "your-secret-key-change-in-production" or len(self.secret_key) < 32:
-                raise ValueError("Production authentication requires a non-default secret of at least 32 characters")
+            if (
+                self.secret_key == "your-secret-key-change-in-production"
+                or len(self.secret_key) < 32
+            ):
+                raise ValueError(
+                    "Production authentication requires a non-default secret "
+                    "of at least 32 characters"
+                )
             if self.bootstrap_owner_email or self.bootstrap_owner_password:
                 raise ValueError("Development owner bootstrap is forbidden in production")
         return self
@@ -497,10 +505,10 @@ class Settings(BaseSettings):
         # Validate postgresql URL format
         if v.startswith("postgresql://") or v.startswith("postgresql+psycopg://"):
             # Check for whitespace in port area (e.g., "5432 /clip")
-            if re.search(r':\d+\s+/', v):
+            if re.search(r":\d+\s+/", v):
                 raise ConfigurationError("DATABASE_URL has malformed port")
             # Basic validation for port range
-            port_match = re.search(r':(\d+)/', v)
+            port_match = re.search(r":(\d+)/", v)
             if port_match:
                 port_str = port_match.group(1)
                 # Check for extremely long port
@@ -508,18 +516,18 @@ class Settings(BaseSettings):
                     raise ConfigurationError("DATABASE_URL has malformed port")
                 try:
                     port = int(port_str)
-                except ValueError:
-                    raise ConfigurationError("DATABASE_URL has malformed port")
+                except ValueError as error:
+                    raise ConfigurationError("DATABASE_URL has malformed port") from error
                 if port < 1 or port > 65535:
-                    raise ConfigurationError(
-                        "DATABASE_URL has malformed port"
-                    )
+                    raise ConfigurationError("DATABASE_URL has malformed port")
             else:
                 # No valid port found
                 raise ConfigurationError("DATABASE_URL has malformed port")
         else:
             # Not a recognized scheme (only postgresql and async sqlite allowed)
-            raise ConfigurationError("DATABASE_URL must be a postgresql URL (async database allowed for testing)")
+            raise ConfigurationError(
+                "DATABASE_URL must be a postgresql URL (async database allowed for testing)"
+            )
         return SecretStr(v)
 
     @field_validator("redis_url", mode="before")
@@ -544,7 +552,7 @@ def normalize_database_url(url: str | None) -> str | None:
 
 def load_settings(env_file: str | None = None) -> Settings:
     """Load settings from environment and optional env file.
-    
+
     If env_file is None, no .env file is loaded (only environment variables).
     """
     try:
@@ -557,6 +565,7 @@ def load_settings(env_file: str | None = None) -> Settings:
                     case_sensitive=False,
                     extra="ignore",
                 )
+
             return TempSettings()
         else:
             # No env_file - load from environment variables only, no .env file
@@ -567,6 +576,7 @@ def load_settings(env_file: str | None = None) -> Settings:
                     case_sensitive=False,
                     extra="ignore",
                 )
+
             return EnvOnlySettings()
     except Exception as e:
         # Re-raise ConfigurationError if it's the root cause
@@ -574,6 +584,7 @@ def load_settings(env_file: str | None = None) -> Settings:
             raise
         # Convert pydantic ValidationError to ConfigurationError
         from pydantic import ValidationError
+
         if isinstance(e, ValidationError):
             # Extract the first error message
             errors = e.errors()

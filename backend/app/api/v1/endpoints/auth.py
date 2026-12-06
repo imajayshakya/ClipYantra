@@ -1,25 +1,26 @@
 """Minimal owner login; no public registration or workspace administration."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from app.api.dependencies import get_current_principal, get_db_session
+from app.core.config import Settings, get_settings
+from app.core.exceptions import AuthError
+from app.db.models import User
+from app.schemas.auth import LoginRequest, PrincipalResponse, TokenResponse
+from app.services.auth import AuthPrincipal, issue_access_token, verify_password
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.dependencies import get_current_principal, get_db_session
-from app.api.schemas import ErrorResponse
-from app.core.config import Settings, get_settings
-from app.db.models import User
-from app.schemas.auth import LoginRequest, PrincipalResponse, TokenResponse
-from app.services.auth import AuthPrincipal, issue_access_token, verify_password
-
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(
+def _error(status_code: int, code: str, message: str) -> AuthError:
+    headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+    return AuthError(
+        code=code,
+        message=message,
         status_code=status_code,
-        detail=ErrorResponse(code=code, message=message).model_dump(mode="json"),
-        headers={"WWW-Authenticate": "Bearer"} if status_code == 401 else None,
+        headers=headers,
     )
 
 
