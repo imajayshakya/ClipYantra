@@ -19,14 +19,14 @@ export interface PlaybackSpeedControlProps {
   className?: string;
 }
 
-export function PlaybackSpeedControl({ 
-  speed, 
+export function PlaybackSpeedControl({
+  speed,
   onSpeedChange,
-  className 
+  className,
 }: PlaybackSpeedControlProps) {
   return (
-    <Select 
-      value={speed.toString()} 
+    <Select
+      value={speed.toString()}
       onChange={(e) => onSpeedChange(parseFloat(e.target.value))}
       options={speedOptions}
       placeholder="1x"

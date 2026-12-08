@@ -14,7 +14,7 @@ export function EffectInspector({ effectId, onUpdate }: EffectInspectorProps) {
     return (
       <Card>
         <CardHeader title="Effect Inspector" />
-        <CardContent className="text-center py-8 text-muted-foreground">
+        <CardContent className="text-muted-foreground py-8 text-center">
           Select an effect to inspect
         </CardContent>
       </Card>

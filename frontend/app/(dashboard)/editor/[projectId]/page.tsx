@@ -2,7 +2,21 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Video, Settings, LayoutDashboard, Scissors, FileText, Layers, Download, Play, Pause, Volume2, VolumeX, Maximize, Minimize } from '@/components/ui/icons';
+import {
+  Video,
+  Settings,
+  LayoutDashboard,
+  Scissors,
+  FileText,
+  Layers,
+  Download,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+} from '@/components/ui/icons';
 
 export default function EditorProjectPage() {
   const params = useParams();
@@ -19,11 +33,15 @@ export default function EditorProjectPage() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-surface-950">
+    <div className="flex h-screen flex-col bg-surface-950">
       {/* Top toolbar */}
-      <header className="flex h-14 items-center justify-between border-b border-surface-800 bg-surface-900/80 backdrop-blur-sm px-4">
+      <header className="flex h-14 items-center justify-between border-b border-surface-800 bg-surface-900/80 px-4 backdrop-blur-sm">
         <div className="flex items-center gap-4">
-          <a href="/dashboard/editor" className="btn-ghost btn-sm btn-icon text-surface-400 hover:text-white" aria-label="Back to projects">
+          <a
+            href="/dashboard/editor"
+            className="btn-ghost btn-sm btn-icon text-surface-400 hover:text-white"
+            aria-label="Back to projects"
+          >
             <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
           </a>
           <div className="flex items-center gap-2">
@@ -32,12 +50,14 @@ export default function EditorProjectPage() {
             </div>
             <div>
               <h1 className="text-heading-md font-bold text-white">Project #{projectId}</h1>
-              <p className="text-body-xs text-surface-500">Podcast Episode #42 · 8 clips generated</p>
+              <p className="text-body-xs text-surface-500">
+                Podcast Episode #42 · 8 clips generated
+              </p>
             </div>
           </div>
         </div>
 
-        <div className="flex-1 max-w-xl mx-4 flex items-center justify-center gap-2">
+        <div className="mx-4 flex max-w-xl flex-1 items-center justify-center gap-2">
           <button className="btn-ghost btn-sm text-surface-400 hover:text-white" aria-label="Undo">
             <Scissors className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -47,7 +67,10 @@ export default function EditorProjectPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button className="btn-ghost btn-sm text-surface-400 hover:text-white" aria-label="Project settings">
+          <button
+            className="btn-ghost btn-sm text-surface-400 hover:text-white"
+            aria-label="Project settings"
+          >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </button>
           <button className="btn-primary btn-sm">
@@ -58,10 +81,14 @@ export default function EditorProjectPage() {
       </header>
 
       {/* Editor workspace */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex flex-1 overflow-hidden">
         {/* Left sidebar - Media/Transcript/Clips */}
-        <aside className="hidden lg:flex lg:w-72 flex-col border-r border-surface-800 bg-surface-900">
-          <nav className="flex h-12 border-b border-surface-800" aria-label="Editor panels" role="tablist">
+        <aside className="hidden flex-col border-r border-surface-800 bg-surface-900 lg:flex lg:w-72">
+          <nav
+            className="flex h-12 border-b border-surface-800"
+            aria-label="Editor panels"
+            role="tablist"
+          >
             {['Media', 'Transcript', 'Clips'].map((tab, index) => (
               <button
                 key={tab}
@@ -70,10 +97,10 @@ export default function EditorProjectPage() {
                 aria-controls={`panel-${tab.toLowerCase()}`}
                 id={`tab-${tab.toLowerCase()}`}
                 className={clsx(
-                  'flex-1 flex items-center justify-center gap-2 rounded-none border-b-2 px-3 py-2 text-body-sm font-medium transition-colors',
+                  'flex flex-1 items-center justify-center gap-2 rounded-none border-b-2 px-3 py-2 text-body-sm font-medium transition-colors',
                   index === 0
                     ? 'border-brand-500 bg-transparent text-white'
-                    : 'border-transparent bg-transparent text-surface-500 hover:text-surface-300 hover:border-surface-700'
+                    : 'border-transparent bg-transparent text-surface-500 hover:border-surface-700 hover:text-surface-300'
                 )}
               >
                 {index === 0 && <Layers className="h-4 w-4" aria-hidden="true" />}
@@ -83,28 +110,43 @@ export default function EditorProjectPage() {
               </button>
             ))}
           </nav>
-          <div className="flex-1 overflow-y-auto p-4" role="tabpanel" id="panel-media" aria-labelledby="tab-media">
+          <div
+            className="flex-1 overflow-y-auto p-4"
+            role="tabpanel"
+            id="panel-media"
+            aria-labelledby="tab-media"
+          >
             <div className="space-y-4">
-              <div className="border border-surface-700 rounded-lg p-4">
-                <p className="text-body-sm font-medium text-white mb-2">Source Video</p>
-                <div className="aspect-video bg-surface-800 rounded relative overflow-hidden">
-                  <Video className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-10 text-surface-600" aria-hidden="true" />
+              <div className="rounded-lg border border-surface-700 p-4">
+                <p className="mb-2 text-body-sm font-medium text-white">Source Video</p>
+                <div className="relative aspect-video overflow-hidden rounded bg-surface-800">
+                  <Video
+                    className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-surface-600"
+                    aria-hidden="true"
+                  />
                 </div>
-                <p className="mt-2 text-body-xs text-surface-500">podcast-ep42.mp4 · 45:32 · 2.4 GB</p>
+                <p className="mt-2 text-body-xs text-surface-500">
+                  podcast-ep42.mp4 · 45:32 · 2.4 GB
+                </p>
               </div>
               <div className="space-y-2">
                 <p className="text-body-sm font-medium text-white">Generated Clips</p>
                 {clips.map((clip) => (
                   <button
                     key={clip.id}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg bg-surface-800 hover:bg-surface-700 transition-colors text-left"
+                    className="flex w-full items-center gap-3 rounded-lg bg-surface-800 p-2 text-left transition-colors hover:bg-surface-700"
                   >
-                    <div className="h-12 w-20 flex-shrink-0 bg-surface-700 rounded relative overflow-hidden">
-                      <Video className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-5 w-5 text-surface-600" aria-hidden="true" />
+                    <div className="relative h-12 w-20 flex-shrink-0 overflow-hidden rounded bg-surface-700">
+                      <Video
+                        className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-surface-600"
+                        aria-hidden="true"
+                      />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-body-sm font-medium text-white truncate">{clip.name}</p>
-                      <p className="text-body-xs text-surface-500">{clip.duration} · {clip.aspectRatio}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-body-sm font-medium text-white">{clip.name}</p>
+                      <p className="text-body-xs text-surface-500">
+                        {clip.duration} · {clip.aspectRatio}
+                      </p>
                     </div>
                   </button>
                 ))}
@@ -114,19 +156,19 @@ export default function EditorProjectPage() {
         </aside>
 
         {/* Center - Preview */}
-        <main className="flex-1 flex flex-col min-w-0 relative">
+        <main className="relative flex min-w-0 flex-1 flex-col">
           {/* Video preview */}
-          <div className="flex-1 flex items-center justify-center relative p-4">
-            <div className="aspect-video w-full max-w-4xl bg-surface-900 rounded-lg relative overflow-hidden">
+          <div className="relative flex flex-1 items-center justify-center p-4">
+            <div className="relative aspect-video w-full max-w-4xl overflow-hidden rounded-lg bg-surface-900">
               {/* Video element would go here */}
               <div className="absolute inset-0 flex items-center justify-center">
                 <Video className="h-24 w-24 text-surface-600" aria-hidden="true" />
               </div>
 
               {/* Preview controls overlay */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4 pointer-events-none">
-                <div className="max-w-4xl mx-auto pointer-events-auto">
-                  <div className="flex items-center gap-4 mb-2">
+              <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                <div className="pointer-events-auto mx-auto max-w-4xl">
+                  <div className="mb-2 flex items-center gap-4">
                     <button
                       onClick={() => setIsPlaying(!isPlaying)}
                       className="btn-ghost btn-lg text-white hover:bg-white/20"
@@ -143,13 +185,13 @@ export default function EditorProjectPage() {
                     >
                       {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                     </button>
-                    <div className="flex-1 h-1.5 bg-white/20 rounded-full relative cursor-pointer">
+                    <div className="relative h-1.5 flex-1 cursor-pointer rounded-full bg-white/20">
                       <div
-                        className="h-full bg-brand-500 rounded-full transition-all"
+                        className="h-full rounded-full bg-brand-500 transition-all"
                         style={{ width: `${(currentTime / duration) * 100}%` }}
                       />
                     </div>
-                    <span className="text-body-xs text-white/80 font-mono w-20 text-right">
+                    <span className="w-20 text-right font-mono text-body-xs text-white/80">
                       {formatTime(currentTime)} / {formatTime(duration)}
                     </span>
                     <button
@@ -165,12 +207,15 @@ export default function EditorProjectPage() {
           </div>
 
           {/* Timeline */}
-          <div className="h-64 border-t border-surface-800 bg-surface-900 relative">
-            <div className="h-full flex">
+          <div className="relative h-64 border-t border-surface-800 bg-surface-900">
+            <div className="flex h-full">
               {/* Track headers */}
-              <div className="w-32 border-r border-surface-800 flex flex-col p-2 bg-surface-900/50">
+              <div className="flex w-32 flex-col border-r border-surface-800 bg-surface-900/50 p-2">
                 {tracks.map((track) => (
-                  <div key={track.id} className="flex-1 flex items-center gap-2 px-2 text-body-xs text-surface-400">
+                  <div
+                    key={track.id}
+                    className="flex flex-1 items-center gap-2 px-2 text-body-xs text-surface-400"
+                  >
                     <div className={clsx('h-3 w-3 rounded', track.color)} />
                     <span>{track.name}</span>
                   </div>
@@ -178,14 +223,14 @@ export default function EditorProjectPage() {
               </div>
 
               {/* Timeline tracks */}
-              <div className="flex-1 relative overflow-x-auto">
-                <div className="h-full min-w-[2000px] relative">
+              <div className="relative flex-1 overflow-x-auto">
+                <div className="relative h-full min-w-[2000px]">
                   {/* Time ruler */}
-                  <div className="h-8 border-b border-surface-800 bg-surface-900/50 flex items-end px-2">
+                  <div className="flex h-8 items-end border-b border-surface-800 bg-surface-900/50 px-2">
                     {Array.from({ length: 31 }, (_, i) => (
                       <div
                         key={i}
-                        className="w-[64px] flex flex-col items-center"
+                        className="flex w-[64px] flex-col items-center"
                         style={{ left: `${i * 64}px` }}
                       >
                         <div className="h-4 w-px bg-surface-600" />
@@ -195,7 +240,7 @@ export default function EditorProjectPage() {
                   </div>
 
                   {/* Track lanes */}
-                  <div className="absolute top-8 left-0 right-0 bottom-0">
+                  <div className="absolute bottom-0 left-0 right-0 top-8">
                     {tracks.map((track) => (
                       <div
                         key={track.id}
@@ -205,7 +250,7 @@ export default function EditorProjectPage() {
                         {track.clips.map((clip) => (
                           <div
                             key={clip.id}
-                            className="absolute h-16 rounded bg-brand-500/80 border border-brand-500 flex items-center justify-center px-2 text-white text-xs font-medium cursor-pointer hover:bg-brand-500 transition-colors"
+                            className="absolute flex h-16 cursor-pointer items-center justify-center rounded border border-brand-500 bg-brand-500/80 px-2 text-xs font-medium text-white transition-colors hover:bg-brand-500"
                             style={{
                               left: `${(clip.start / duration) * 100}%`,
                               width: `${((clip.end - clip.start) / duration) * 100}%`,
@@ -221,10 +266,10 @@ export default function EditorProjectPage() {
 
                   {/* Playhead */}
                   <div
-                    className="absolute top-8 bottom-0 w-px bg-brand-500 pointer-events-none"
+                    className="pointer-events-none absolute bottom-0 top-8 w-px bg-brand-500"
                     style={{ left: `${(currentTime / duration) * 100}%` }}
                   >
-                    <div className="absolute top-8 left-1/2 -translate-x-1/2 h-2 w-2 rounded-full bg-brand-500 border-2 border-surface-900" />
+                    <div className="absolute left-1/2 top-8 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-surface-900 bg-brand-500" />
                   </div>
                 </div>
               </div>
@@ -233,7 +278,7 @@ export default function EditorProjectPage() {
         </main>
 
         {/* Right sidebar - Inspector */}
-        <aside className="hidden lg:flex lg:w-72 flex-col border-l border-surface-800 bg-surface-900">
+        <aside className="hidden flex-col border-l border-surface-800 bg-surface-900 lg:flex lg:w-72">
           <div className="flex h-12 items-center justify-between border-b border-surface-800 px-4">
             <h2 className="text-body-sm font-medium text-white">Inspector</h2>
           </div>
@@ -241,25 +286,39 @@ export default function EditorProjectPage() {
             <div className="space-y-6">
               {/* Clip properties */}
               <section>
-                <h3 className="text-body-sm font-medium text-surface-400 mb-4 uppercase tracking-wider">Clip Properties</h3>
+                <h3 className="mb-4 text-body-sm font-medium uppercase tracking-wider text-surface-400">
+                  Clip Properties
+                </h3>
                 <div className="space-y-4">
                   <div>
                     <label className="label text-body-xs">Clip Name</label>
-                    <input type="text" defaultValue="Highlight: AI in 2024" className="input bg-surface-800 border-surface-700 text-white" />
+                    <input
+                      type="text"
+                      defaultValue="Highlight: AI in 2024"
+                      className="input border-surface-700 bg-surface-800 text-white"
+                    />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="label text-body-xs">Start Time</label>
-                      <input type="text" defaultValue="00:12:30" className="input bg-surface-800 border-surface-700 text-white" />
+                      <input
+                        type="text"
+                        defaultValue="00:12:30"
+                        className="input border-surface-700 bg-surface-800 text-white"
+                      />
                     </div>
                     <div>
                       <label className="label text-body-xs">End Time</label>
-                      <input type="text" defaultValue="00:15:45" className="input bg-surface-800 border-surface-700 text-white" />
+                      <input
+                        type="text"
+                        defaultValue="00:15:45"
+                        className="input border-surface-700 bg-surface-800 text-white"
+                      />
                     </div>
                   </div>
                   <div>
                     <label className="label text-body-xs">Aspect Ratio</label>
-                    <select className="input bg-surface-800 border-surface-700 text-white">
+                    <select className="input border-surface-700 bg-surface-800 text-white">
                       <option value="9:16">9:16 (Vertical)</option>
                       <option value="16:9">16:9 (Horizontal)</option>
                       <option value="1:1">1:1 (Square)</option>
@@ -271,11 +330,16 @@ export default function EditorProjectPage() {
 
               {/* Captions */}
               <section>
-                <h3 className="text-body-sm font-medium text-surface-400 mb-4 uppercase tracking-wider">Captions</h3>
-                <div className="space-y-3 max-h-60 overflow-y-auto">
+                <h3 className="mb-4 text-body-sm font-medium uppercase tracking-wider text-surface-400">
+                  Captions
+                </h3>
+                <div className="max-h-60 space-y-3 overflow-y-auto">
                   {captions.map((caption) => (
-                    <div key={caption.id} className="p-3 bg-surface-800 rounded-lg border border-surface-700">
-                      <div className="flex items-center justify-between mb-1">
+                    <div
+                      key={caption.id}
+                      className="rounded-lg border border-surface-700 bg-surface-800 p-3"
+                    >
+                      <div className="mb-1 flex items-center justify-between">
                         <span className="text-body-xs text-surface-500">{caption.time}</span>
                         <span className="text-body-xs text-brand-400">{caption.speaker}</span>
                       </div>
@@ -287,13 +351,26 @@ export default function EditorProjectPage() {
 
               {/* Effects */}
               <section>
-                <h3 className="text-body-sm font-medium text-surface-400 mb-4 uppercase tracking-wider">Effects</h3>
+                <h3 className="mb-4 text-body-sm font-medium uppercase tracking-wider text-surface-400">
+                  Effects
+                </h3>
                 <div className="space-y-3">
                   {effects.map((effect) => (
-                    <label key={effect.id} className="flex items-center gap-3 p-3 bg-surface-800 rounded-lg border border-surface-700 cursor-pointer hover:border-surface-600 transition-colors">
-                      <input type="checkbox" defaultChecked={effect.enabled} className="h-4 w-4 rounded border-surface-600 text-brand-600 focus:ring-brand-500" />
+                    <label
+                      key={effect.id}
+                      className="flex cursor-pointer items-center gap-3 rounded-lg border border-surface-700 bg-surface-800 p-3 transition-colors hover:border-surface-600"
+                    >
+                      <input
+                        type="checkbox"
+                        defaultChecked={effect.enabled}
+                        className="h-4 w-4 rounded border-surface-600 text-brand-600 focus:ring-brand-500"
+                      />
                       <span className="text-body-sm text-white">{effect.name}</span>
-                      {effect.description && <span className="text-body-xs text-surface-500 ml-auto">{effect.description}</span>}
+                      {effect.description && (
+                        <span className="ml-auto text-body-xs text-surface-500">
+                          {effect.description}
+                        </span>
+                      )}
                     </label>
                   ))}
                 </div>
@@ -320,32 +397,73 @@ const clips = [
 ];
 
 const tracks = [
-  { id: 'video', name: 'Video', color: 'bg-brand-500', clips: [
-    { id: '1', name: 'Clip 1', start: 0, end: 45 },
-    { id: '2', name: 'Clip 2', start: 75, end: 187 },
-    { id: '3', name: 'Clip 3', start: 210, end: 268 },
-  ]},
-  { id: 'audio', name: 'Audio', color: 'bg-emerald-500', clips: [
-    { id: 'a1', name: 'Full Audio', start: 0, end: 1800 },
-  ]},
-  { id: 'captions', name: 'Captions', color: 'bg-amber-500', clips: [
-    { id: 'c1', name: 'Caption 1', start: 10, end: 30 },
-    { id: 'c2', name: 'Caption 2', start: 35, end: 55 },
-  ]},
-  { id: 'broll', name: 'B-Roll', color: 'bg-violet-500', clips: [
-    { id: 'b1', name: 'B-Roll 1', start: 50, end: 80 },
-  ]},
+  {
+    id: 'video',
+    name: 'Video',
+    color: 'bg-brand-500',
+    clips: [
+      { id: '1', name: 'Clip 1', start: 0, end: 45 },
+      { id: '2', name: 'Clip 2', start: 75, end: 187 },
+      { id: '3', name: 'Clip 3', start: 210, end: 268 },
+    ],
+  },
+  {
+    id: 'audio',
+    name: 'Audio',
+    color: 'bg-emerald-500',
+    clips: [{ id: 'a1', name: 'Full Audio', start: 0, end: 1800 }],
+  },
+  {
+    id: 'captions',
+    name: 'Captions',
+    color: 'bg-amber-500',
+    clips: [
+      { id: 'c1', name: 'Caption 1', start: 10, end: 30 },
+      { id: 'c2', name: 'Caption 2', start: 35, end: 55 },
+    ],
+  },
+  {
+    id: 'broll',
+    name: 'B-Roll',
+    color: 'bg-violet-500',
+    clips: [{ id: 'b1', name: 'B-Roll 1', start: 50, end: 80 }],
+  },
 ];
 
 const captions = [
-  { id: '1', time: '00:12:30', speaker: 'Speaker 1', text: 'Welcome everyone to today\'s episode about AI in 2024.' },
-  { id: '2', time: '00:12:35', speaker: 'Speaker 1', text: 'We\'re going to cover the latest developments in large language models.' },
-  { id: '3', time: '00:12:42', speaker: 'Speaker 2', text: 'It\'s incredible how far we\'ve come in just the past year.' },
-  { id: '4', time: '00:12:48', speaker: 'Speaker 1', text: 'Absolutely. Let me show you a quick demo of code generation.' },
+  {
+    id: '1',
+    time: '00:12:30',
+    speaker: 'Speaker 1',
+    text: "Welcome everyone to today's episode about AI in 2024.",
+  },
+  {
+    id: '2',
+    time: '00:12:35',
+    speaker: 'Speaker 1',
+    text: "We're going to cover the latest developments in large language models.",
+  },
+  {
+    id: '3',
+    time: '00:12:42',
+    speaker: 'Speaker 2',
+    text: "It's incredible how far we've come in just the past year.",
+  },
+  {
+    id: '4',
+    time: '00:12:48',
+    speaker: 'Speaker 1',
+    text: 'Absolutely. Let me show you a quick demo of code generation.',
+  },
 ];
 
 const effects = [
-  { id: '1', name: 'Auto Reframe', enabled: true, description: 'Automatically crop to aspect ratio' },
+  {
+    id: '1',
+    name: 'Auto Reframe',
+    enabled: true,
+    description: 'Automatically crop to aspect ratio',
+  },
   { id: '2', name: 'Caption Animation', enabled: true, description: 'Word-by-word highlight' },
   { id: '3', name: 'Background Music', enabled: false, description: 'Add royalty-free music' },
   { id: '4', name: 'Noise Reduction', enabled: true, description: 'Clean up audio' },

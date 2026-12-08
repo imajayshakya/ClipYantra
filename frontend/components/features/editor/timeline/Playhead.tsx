@@ -11,20 +11,20 @@ export interface PlayheadProps {
   onDragEnd?: () => void;
 }
 
-export function Playhead({ 
-  currentTime, 
-  duration, 
-  pixelsPerSecond, 
+export function Playhead({
+  currentTime,
+  duration,
+  pixelsPerSecond,
   onSeek,
   onDragStart,
-  onDragEnd
+  onDragEnd,
 }: PlayheadProps) {
   const leftPercent = (currentTime / duration) * 100;
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     onDragStart?.();
-    
+
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const rect = (e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();
       if (rect) {
@@ -33,24 +33,24 @@ export function Playhead({
         onSeek?.(time);
       }
     };
-    
+
     const handleMouseUp = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
       onDragEnd?.();
     };
-    
+
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
   };
 
   return (
     <div
-      className="absolute top-0 bottom-0 w-px bg-red-500 pointer-events-none"
+      className="pointer-events-none absolute bottom-0 top-0 w-px bg-red-500"
       style={{ left: `${leftPercent}%` }}
     >
       <div
-        className="absolute -left-2 top-0 w-4 h-4 bg-red-500 rounded-full border-2 border-white shadow-lg cursor-ew-resize"
+        className="absolute -left-2 top-0 h-4 w-4 cursor-ew-resize rounded-full border-2 border-white bg-red-500 shadow-lg"
         onMouseDown={handleMouseDown}
         aria-label="Playhead"
         role="slider"
@@ -58,10 +58,8 @@ export function Playhead({
         aria-valuemax={duration}
         aria-valuenow={currentTime}
       />
-      <div className="absolute -left-2 bottom-0 w-4 h-4 bg-red-500 rounded-full border-2 border-white shadow-lg" />
-      <div 
-        className="absolute left-1/2 top-4 -translate-x-1/2 w-px h-8 bg-red-500" 
-      />
+      <div className="absolute -left-2 bottom-0 h-4 w-4 rounded-full border-2 border-white bg-red-500 shadow-lg" />
+      <div className="absolute left-1/2 top-4 h-8 w-px -translate-x-1/2 bg-red-500" />
     </div>
   );
 }

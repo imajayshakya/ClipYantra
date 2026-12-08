@@ -17,11 +17,11 @@ export interface ClipProps {
   onResizeEnd?: (clipId: string) => void;
 }
 
-export function Clip({ 
-  clipId, 
-  name, 
-  startTime, 
-  endTime, 
+export function Clip({
+  clipId,
+  name,
+  startTime,
+  endTime,
   trackId,
   color = '#3b82f6',
   isSelected = false,
@@ -29,7 +29,7 @@ export function Clip({
   onDragStart,
   onDragEnd,
   onResizeStart,
-  onResizeEnd
+  onResizeEnd,
 }: ClipProps) {
   const duration = endTime - startTime;
   const widthPercent = duration * 10; // 10% per second for visualization
@@ -42,30 +42,33 @@ export function Clip({
 
   return (
     <div
-      className={`absolute top-0 h-full rounded cursor-pointer transition-all ${
-        isSelected ? 'ring-2 ring-primary ring-offset-2' : ''
+      className={`absolute top-0 h-full cursor-pointer rounded transition-all ${
+        isSelected ? 'ring-primary ring-2 ring-offset-2' : ''
       }`}
-      style={{ 
-        left: `${leftPercent}%`, 
+      style={{
+        left: `${leftPercent}%`,
         width: `${Math.max(widthPercent, 2)}%`,
         backgroundColor: color,
       }}
-      onClick={(e) => { e.stopPropagation(); onSelect?.(clipId); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect?.(clipId);
+      }}
       onDragStart={(e) => onDragStart?.(clipId, e)}
       onDragEnd={() => onDragEnd?.(clipId)}
       draggable
     >
-      <div className="flex items-center justify-between h-full px-2 text-white text-xs overflow-hidden">
+      <div className="flex h-full items-center justify-between overflow-hidden px-2 text-xs text-white">
         <span className="truncate">{name}</span>
         <span>{duration.toFixed(1)}s</span>
       </div>
       <div
-        className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize bg-white/50 hover:bg-white"
+        className="absolute bottom-0 left-0 top-0 w-1 cursor-ew-resize bg-white/50 hover:bg-white"
         onMouseDown={(e) => handleMouseDown(e, 'start')}
         aria-label="Resize start"
       />
       <div
-        className="absolute right-0 top-0 bottom-0 w-1 cursor-ew-resize bg-white/50 hover:bg-white"
+        className="absolute bottom-0 right-0 top-0 w-1 cursor-ew-resize bg-white/50 hover:bg-white"
         onMouseDown={(e) => handleMouseDown(e, 'end')}
         aria-label="Resize end"
       />

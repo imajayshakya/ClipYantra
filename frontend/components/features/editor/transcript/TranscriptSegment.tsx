@@ -23,15 +23,15 @@ export interface TranscriptSegmentProps {
   className?: string;
 }
 
-export function TranscriptSegment({ 
-  segment, 
-  isActive = false, 
+export function TranscriptSegment({
+  segment,
+  isActive = false,
   isSelected = false,
-  onSelect, 
-  onEdit, 
-  onDelete, 
+  onSelect,
+  onEdit,
+  onDelete,
   onPlay,
-  className 
+  className,
 }: TranscriptSegmentProps) {
   const [isEditing, setIsEditing] = React.useState(false);
   const [editText, setEditText] = React.useState(segment.text);
@@ -62,34 +62,35 @@ export function TranscriptSegment({
   };
 
   return (
-    <div 
-      className={`flex items-start gap-3 p-3 rounded-lg transition-colors ${
-        isActive ? 'bg-primary/10 border-l-2 border-primary' : ''
+    <div
+      className={`flex items-start gap-3 rounded-lg p-3 transition-colors ${
+        isActive ? 'bg-primary/10 border-primary border-l-2' : ''
       } ${isSelected ? 'bg-accent' : 'hover:bg-accent/50'} ${className || ''}`}
       onClick={() => onSelect?.(segment.id)}
     >
-      <div className="flex flex-col items-center gap-1 min-w-[80px]">
-        <Button 
-          variant="ghost" 
-          size="icon" 
+      <div className="flex min-w-[80px] flex-col items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
           className="h-6 w-6 p-0"
-          onClick={(e) => { e.stopPropagation(); onPlay?.(segment.startTime); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPlay?.(segment.startTime);
+          }}
           aria-label={`Play from ${formatTime(segment.startTime)}`}
         >
           ▶
         </Button>
-        <span className="text-xs text-muted-foreground font-mono">
+        <span className="text-muted-foreground font-mono text-xs">
           {formatTime(segment.startTime)}
         </span>
-        <span className="text-xs text-muted-foreground font-mono">
+        <span className="text-muted-foreground font-mono text-xs">
           {formatTime(segment.endTime)}
         </span>
       </div>
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         {segment.speaker && (
-          <div className="text-xs font-medium text-primary mb-1">
-            {segment.speaker}
-          </div>
+          <div className="text-primary mb-1 text-xs font-medium">{segment.speaker}</div>
         )}
         {isEditing ? (
           <Input
@@ -97,44 +98,53 @@ export function TranscriptSegment({
             value={editText}
             onChange={(e) => setEditText(e.target.value)}
             onKeyDown={handleKeyDown}
-            onBlur={() => { onEdit?.(segment.id, editText); setIsEditing(false); }}
+            onBlur={() => {
+              onEdit?.(segment.id, editText);
+              setIsEditing(false);
+            }}
             className="w-full"
           />
         ) : (
-          <p 
-            className="text-sm leading-relaxed cursor-text"
+          <p
+            className="cursor-text text-sm leading-relaxed"
             onDoubleClick={() => setIsEditing(true)}
           >
             {segment.text}
           </p>
         )}
         {segment.confidence !== undefined && (
-          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+          <div className="text-muted-foreground mt-1 flex items-center gap-2 text-xs">
             <span>Confidence: {Math.round(segment.confidence * 100)}%</span>
-            <div className="h-1 flex-1 bg-muted rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-primary transition-all" 
+            <div className="bg-muted h-1 flex-1 overflow-hidden rounded-full">
+              <div
+                className="bg-primary h-full transition-all"
                 style={{ width: `${segment.confidence * 100}%` }}
               />
             </div>
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-1 opacity-0 hover:opacity-100 transition-opacity">
-        <Button 
-          variant="ghost" 
-          size="icon" 
+      <div className="flex flex-col gap-1 opacity-0 transition-opacity hover:opacity-100">
+        <Button
+          variant="ghost"
+          size="icon"
           className="h-6 w-6 p-0"
-          onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsEditing(true);
+          }}
           aria-label="Edit segment"
         >
           ✏️
         </Button>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="h-6 w-6 p-0 text-destructive"
-          onClick={(e) => { e.stopPropagation(); onDelete?.(segment.id); }}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-destructive h-6 w-6 p-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete?.(segment.id);
+          }}
           aria-label="Delete segment"
         >
           🗑️

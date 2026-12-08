@@ -14,7 +14,7 @@ export function ColorControls({ clipId, onUpdate }: ColorControlsProps) {
     return (
       <Card>
         <CardHeader title="Color Controls" />
-        <CardContent className="text-center py-8 text-muted-foreground">
+        <CardContent className="text-muted-foreground py-8 text-center">
           Select a clip to adjust colors
         </CardContent>
       </Card>

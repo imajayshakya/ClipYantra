@@ -28,13 +28,37 @@ declare module 'axios' {
       };
       getUri(config?: AxiosRequestConfig): string;
       request<T = any, R = AxiosResponse<T>, D = any>(config: AxiosRequestConfig<D>): Promise<R>;
-      get<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>;
-      delete<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>;
-      head<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>;
-      options<T = any, R = AxiosResponse<T>, D = any>(url: string, config?: AxiosRequestConfig<D>): Promise<R>;
-      post<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R>;
-      put<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R>;
-      patch<T = any, R = AxiosResponse<T>, D = any>(url: string, data?: D, config?: AxiosRequestConfig<D>): Promise<R>;
+      get<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      delete<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      head<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      options<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      post<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        data?: D,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      put<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        data?: D,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
+      patch<T = any, R = AxiosResponse<T>, D = any>(
+        url: string,
+        data?: D,
+        config?: AxiosRequestConfig<D>
+      ): Promise<R>;
     }
 
     export interface AxiosRequestConfig<D = any, P = any> {
@@ -117,7 +141,12 @@ declare module 'axios' {
     }
 
     export interface AxiosResponseTransformer {
-      (this: InternalAxiosRequestConfig, data: any, headers: AxiosResponseHeaders, status?: number): any;
+      (
+        this: InternalAxiosRequestConfig,
+        data: any,
+        headers: AxiosResponseHeaders,
+        status?: number
+      ): any;
     }
 
     export interface AxiosAdapter {
@@ -136,9 +165,21 @@ declare module 'axios' {
       protocol?: string;
     }
 
-    export type Method = 'GET' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'PURGE' | 'LINK' | 'UNLINK' | 'QUERY';
+    export type Method =
+      | 'GET'
+      | 'DELETE'
+      | 'HEAD'
+      | 'OPTIONS'
+      | 'POST'
+      | 'PUT'
+      | 'PATCH'
+      | 'PURGE'
+      | 'LINK'
+      | 'UNLINK'
+      | 'QUERY';
 
-    export type ResponseType = 'arraybuffer' | 'blob' | 'document' | 'json' | 'text' | 'stream' | 'formdata';
+    export type ResponseType =
+      'arraybuffer' | 'blob' | 'document' | 'json' | 'text' | 'stream' | 'formdata';
 
     export interface TransitionalOptions {
       silentJSONParsing?: boolean;
@@ -156,23 +197,26 @@ declare module 'axios' {
       clear(): void;
     }
 
-        export interface AxiosRequestHeaders {
-          [key: string]: any;
-        }
+    export interface AxiosRequestHeaders {
+      [key: string]: any;
+    }
 
-        export interface AxiosResponseHeaders {
-          [key: string]: any;
-        }
+    export interface AxiosResponseHeaders {
+      [key: string]: any;
+    }
 
-        export interface RawAxiosRequestHeaders {
-          [key: string]: any;
-        }
+    export interface RawAxiosRequestHeaders {
+      [key: string]: any;
+    }
 
-        export interface RawAxiosResponseHeaders {
-          [key: string]: any;
-        }
+    export interface RawAxiosResponseHeaders {
+      [key: string]: any;
+    }
 
-    export interface AxiosDefaults<D = any, P = any> extends Omit<AxiosRequestConfig<D, P>, 'headers'> {
+    export interface AxiosDefaults<D = any, P = any> extends Omit<
+      AxiosRequestConfig<D, P>,
+      'headers'
+    > {
       headers: {
         common: RawAxiosRequestHeaders;
         get: RawAxiosRequestHeaders;

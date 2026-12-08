@@ -17,10 +17,10 @@ export interface TrackProps {
   onMuteToggle?: (trackId: string) => void;
 }
 
-export function Track({ 
-  trackId, 
-  trackType, 
-  name, 
+export function Track({
+  trackId,
+  trackType,
+  name,
   height = 80,
   isLocked = false,
   isVisible = true,
@@ -28,7 +28,7 @@ export function Track({
   onSelect,
   onLockToggle,
   onVisibilityToggle,
-  onMuteToggle
+  onMuteToggle,
 }: TrackProps) {
   const trackColors = {
     video: 'bg-blue-500',
@@ -38,29 +38,28 @@ export function Track({
   };
 
   return (
-    <div 
-      className="border-b border-border"
-      style={{ height }}
-      onClick={() => onSelect?.(trackId)}
-    >
-      <div className="flex items-center h-full px-3 gap-2">
-        <div 
-          className={`w-3 h-3 rounded ${trackColors[trackType]}`}
-          title={trackType}
-        />
-        <span className="text-sm font-medium truncate flex-1">{name}</span>
+    <div className="border-b border-border" style={{ height }} onClick={() => onSelect?.(trackId)}>
+      <div className="flex h-full items-center gap-2 px-3">
+        <div className={`h-3 w-3 rounded ${trackColors[trackType]}`} title={trackType} />
+        <span className="flex-1 truncate text-sm font-medium">{name}</span>
         <div className="flex items-center gap-1">
           <button
-            onClick={(e) => { e.stopPropagation(); onLockToggle?.(trackId); }}
-            className="p-1 hover:bg-accent rounded"
+            onClick={(e) => {
+              e.stopPropagation();
+              onLockToggle?.(trackId);
+            }}
+            className="hover:bg-accent rounded p-1"
             aria-label={isLocked ? 'Unlock track' : 'Lock track'}
             title={isLocked ? 'Locked' : 'Unlocked'}
           >
             {isLocked ? '🔒' : '🔓'}
           </button>
           <button
-            onClick={(e) => { e.stopPropagation(); onVisibilityToggle?.(trackId); }}
-            className="p-1 hover:bg-accent rounded"
+            onClick={(e) => {
+              e.stopPropagation();
+              onVisibilityToggle?.(trackId);
+            }}
+            className="hover:bg-accent rounded p-1"
             aria-label={isVisible ? 'Hide track' : 'Show track'}
             title={isVisible ? 'Visible' : 'Hidden'}
           >
@@ -68,8 +67,11 @@ export function Track({
           </button>
           {trackType === 'audio' && (
             <button
-              onClick={(e) => { e.stopPropagation(); onMuteToggle?.(trackId); }}
-              className="p-1 hover:bg-accent rounded"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMuteToggle?.(trackId);
+              }}
+              className="hover:bg-accent rounded p-1"
               aria-label={isMuted ? 'Unmute track' : 'Mute track'}
               title={isMuted ? 'Muted' : 'Unmuted'}
             >

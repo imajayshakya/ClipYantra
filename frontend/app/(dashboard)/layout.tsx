@@ -26,17 +26,13 @@ const navigation = [
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
 ];
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background-secondary flex">
+    <div className="flex min-h-screen bg-background-secondary">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -49,21 +45,30 @@ export default function DashboardLayout({
       {/* Sidebar */}
       <aside
         className={clsx(
-          'fixed lg:relative z-50 flex h-full flex-col transition-all duration-fast bg-background-primary border-r border-border-default',
+          'border-border-default fixed z-50 flex h-full flex-col border-r bg-background-primary transition-all duration-fast lg:relative',
           sidebarCollapsed ? 'w-16' : 'w-64',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
         aria-label="Main navigation"
       >
         {/* Sidebar header */}
-        <div className={clsx('flex h-16 items-center border-b border-border-default px-4', sidebarCollapsed && 'justify-center')}>
+        <div
+          className={clsx(
+            'border-border-default flex h-16 items-center border-b px-4',
+            sidebarCollapsed && 'justify-center'
+          )}
+        >
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="mr-auto flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-100 hover:text-text-primary transition-colors lg:hidden"
+            className="mr-auto flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-100 hover:text-text-primary lg:hidden"
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!sidebarCollapsed}
           >
-            {sidebarCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
+            {sidebarCollapsed ? (
+              <ChevronRight className="h-5 w-5" />
+            ) : (
+              <ChevronLeft className="h-5 w-5" />
+            )}
           </button>
 
           <Link href="/dashboard" className="flex items-center gap-2" aria-label="ClipYantra Home">
@@ -77,7 +82,7 @@ export default function DashboardLayout({
 
           <button
             onClick={() => setSidebarOpen(false)}
-            className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-100 hover:text-text-primary transition-colors lg:hidden"
+            className="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-100 hover:text-text-primary lg:hidden"
             aria-label="Close sidebar"
           >
             <X className="h-5 w-5" />
@@ -85,10 +90,12 @@ export default function DashboardLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto p-4 space-y-1" aria-label="Main">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Main">
           <ul className="space-y-1" role="list">
             {navigation.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/dashboard' && pathname.startsWith(item.href));
               return (
                 <li key={item.name}>
                   <Link
@@ -113,26 +120,26 @@ export default function DashboardLayout({
         </nav>
 
         {/* Sidebar footer */}
-        <div className={clsx('border-t border-border-default p-4', sidebarCollapsed && 'hidden')}>
+        <div className={clsx('border-border-default border-t p-4', sidebarCollapsed && 'hidden')}>
           <div className="flex items-center gap-3 rounded-lg px-3 py-2">
-            <div className="h-9 w-9 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-100">
               <User className="h-5 w-5 text-brand-600" aria-hidden="true" />
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-body-sm font-medium text-text-primary truncate">John Doe</p>
-              <p className="text-body-xs text-text-muted truncate">john@clipyantra.com</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-body-sm font-medium text-text-primary">John Doe</p>
+              <p className="truncate text-body-xs text-text-muted">john@clipyantra.com</p>
             </div>
           </div>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 lg:ml-0">
+      <div className="flex min-w-0 flex-1 flex-col lg:ml-0">
         {/* Top header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border-default bg-background-primary/80 backdrop-blur-sm px-4 lg:px-6">
+        <header className="border-border-default bg-background-primary/80 sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 backdrop-blur-sm lg:px-6">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-100 hover:text-text-primary transition-colors"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-100 hover:text-text-primary lg:hidden"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -143,36 +150,44 @@ export default function DashboardLayout({
           <div className="flex items-center gap-2">
             {/* Search */}
             <div className="relative hidden sm:block">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+              <Search
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 placeholder="Search projects..."
-                className="input pl-10 w-64 sm:w-80"
+                className="input w-64 pl-10 sm:w-80"
                 aria-label="Search projects"
               />
             </div>
 
             {/* Notifications */}
             <button
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-100 hover:text-text-primary transition-colors"
+              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-100 hover:text-text-primary"
               aria-label="Notifications"
             >
               <Bell className="h-5 w-5" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-error" aria-label="3 unread notifications" />
+              <span
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-error"
+                aria-label="3 unread notifications"
+              />
             </button>
 
             {/* User menu */}
             <div className="relative">
               <button
-                className="flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-surface-100 transition-colors"
+                className="flex items-center gap-2 rounded-lg px-3 py-1.5 transition-colors hover:bg-surface-100"
                 aria-label="User menu"
                 aria-expanded="false"
                 aria-haspopup="true"
               >
-                <div className="h-8 w-8 rounded-full bg-brand-100 flex items-center justify-center">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100">
                   <User className="h-5 w-5 text-brand-600" aria-hidden="true" />
                 </div>
-                <span className="hidden sm:block text-body-sm font-medium text-text-primary">John Doe</span>
+                <span className="hidden text-body-sm font-medium text-text-primary sm:block">
+                  John Doe
+                </span>
                 <ChevronLeft className="h-4 w-4 text-text-muted" />
               </button>
             </div>
@@ -180,9 +195,7 @@ export default function DashboardLayout({
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-4 lg:p-6 overflow-auto">
-          {children}
-        </main>
+        <main className="flex-1 overflow-auto p-4 lg:p-6">{children}</main>
       </div>
     </div>
   );

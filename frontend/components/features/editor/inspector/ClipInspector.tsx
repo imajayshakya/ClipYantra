@@ -14,7 +14,7 @@ export function ClipInspector({ clipId, onUpdate }: ClipInspectorProps) {
     return (
       <Card>
         <CardHeader title="Clip Inspector" />
-        <CardContent className="text-center py-8 text-muted-foreground">
+        <CardContent className="text-muted-foreground py-8 text-center">
           Select a clip to inspect
         </CardContent>
       </Card>

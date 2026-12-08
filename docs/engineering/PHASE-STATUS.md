@@ -18,7 +18,7 @@
 | 09 Design approval | **APPROVED** | `docs/design/10-DESIGN-DECISIONS.md`, `docs/design/11-FULL-DESIGN-APPROVAL.md`, `docs/design/00-DESIGN-OVERVIEW.md` | **APPROVE DESIGN v1** ✓ |
 | 10 Contracts freeze | **APPROVED** | `docs/03-DATA-MODEL.md`, `docs/04-API-CONTRACTS.md`, `docs/contracts/CONTRACT-FREEZE.md` | **APPROVE CONTRACTS v1** ✓ |
 | 11 Placeholder scaffold | **COMPLETE** - placeholder-only structure | Approved contract/design skeleton; no business behavior or dependencies; Python compile check passed | `APPROVE SCAFFOLD v1` ✓ |
-| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** / **ING-004 ACCEPTED** / **PROC-001 RECONCILED BLOCKED** / **DEF-ING-003-001 ACCEPTED** | ING-001: 29 tests pass; ING-002: 246 tests pass; ING-003: 239 tests pass; ING-004: current corrective Windows run 346 passed / 49 skipped; PROC-001: reconciliation v1 approved + NVIDIA API Catalog selected; prerequisites/readiness blocked. DEF-ING-003-001: accepted transcript repair (ORM alignment, owner/rights, durable retry, response compatibility, real-worker regression); 352 tests pass, all 6 ACs verified. | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓; `APPROVE SLICE ING-004` ✓; `ACCEPT SLICE ING-004` ✓; `APPROVE PROC-001 CONTRACT RECONCILIATION v1` ✓; `SELECT PROC-001 PROVIDER NVIDIA API CATALOG` ✓; `APPROVE SLICE DEF-ING-003-001` ✓; `ACCEPT SLICE DEF-ING-003-001` ✓ |
+| 12 Vertical-slice implementation | **FOUND-001 ACCEPTED** / **ING-001 ACCEPTED** / **ING-002 ACCEPTED** / **ING-003 ACCEPTED** / **ING-004 ACCEPTED** / **PROC-001 ACCEPTED** / **DEF-ING-003-001 ACCEPTED** | ING-001: 29 tests pass; ING-002: 246 tests pass; ING-003: 239 tests pass; ING-004: 346 passed / 49 skipped; PROC-001: 88 PROC-001 tests pass, full backend 440 passed/55 skipped, independent verification PASS; DEF-ING-003-001: 352 tests pass, all 6 ACs verified. | `APPROVE SLICE FOUND-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE FOUND-001` ✓; `APPROVE SLICE ING-001` ✓; `ACCEPT SLICE ING-001` ✓; `APPROVE SLICE ING-002` ✓; `ACCEPT SLICE ING-002` ✓; `APPROVE SLICE ING-003` ✓; `ACCEPT SLICE ING-003` ✓; `APPROVE SLICE ING-004` ✓; `ACCEPT SLICE ING-004` ✓; `APPROVE PROC-001 CONTRACT RECONCILIATION v1` ✓; `SELECT PROC-001 PROVIDER NVIDIA API CATALOG` ✓; `APPROVE SLICE PROC-001` ✓; `ACCEPT SLICE PROC-001` ✓; `APPROVE SLICE DEF-ING-003-001` ✓; `ACCEPT SLICE DEF-ING-003-001` ✓ |
 
 ## 2026-11-29 verification checkpoint
 
@@ -27,6 +27,50 @@ The phase 12 row above records the earlier implementation checkpoint. ING-004 im
 ### DEF-UI-003 — accepted, 2026-11-29
 
 The product owner accepted the library list repair. The focused component regression passed and the library page had no remaining type diagnostics. Independent accessibility review was source-only. The full frontend type-check remains blocked (28 diagnostics on the shared install); neither ING-004 nor release status changes. See the [approval log](APPROVAL-LOG.md).
+
+### DEF-UI-001 — ACCEPTED, 2026-12-06
+
+The product owner accepted the frontend type-check and test infrastructure repair.
+
+- **Type-check**: `npm run type-check` passes (exit 0)
+- **Lint**: `npm run lint` passes (exit 0, warnings only)
+- **Tests**: `npm test` passes (1 test suite, 1 test passing)
+- **Prettier**: CRLF line endings normalized via `npx prettier --write .`
+
+Files changed:
+- `frontend/jest.config.js` — Babel transform, correct moduleNameMapper, CSS mock
+- `frontend/babel.config.js` — Babel presets for React/TypeScript
+- `frontend/tests/setup-jest.tsx` — Mocks for lucide-react, clsx, next/navigation
+- `frontend/components/ui/input.tsx` — Fixed React.useId() hook rules
+- `frontend/app/(auth)/login/page.tsx` — Fixed unescaped entity
+- Multiple files — Prettier formatting (CRLF → LF)
+
+All DEF-UI-001 acceptance criteria met. See [approval log](APPROVAL-LOG.md).
+
+### DEF-QE-001 — ACCEPTED, 2026-12-06
+
+The product owner accepted the CI test scripts repair.
+
+- **test:unit**: `npm run test:unit` passes (coverage collected, 1 test suite passing)
+- **test:e2e**: `npm run test:e2e` passes (placeholder, exit 0)
+
+Files changed:
+- `frontend/package.json` — Added `test:unit` and `test:e2e` scripts
+
+All DEF-QE-001 acceptance criteria met. See [approval log](APPROVAL-LOG.md).
+
+### DEF-QE-RESOURCE-DEPS — ACCEPTED, 2026-12-06
+
+The product owner accepted the POSIX test dependencies declaration.
+
+- **Dependencies added**: `boto3>=1.35.0`, `aiosqlite>=0.20.0`, `greenlet>=3.0.0`, `python-json-logger>=2.0.0`
+- **Backend tests**: `pytest tests -q` passes (440 passed, 55 skipped)
+- **Installation**: All dependencies already satisfied in venv
+
+Files changed:
+- `backend/pyproject.toml` — Added `[project.optional-dependencies] test-posix` section
+
+All DEF-QE-RESOURCE-DEPS acceptance criteria met. See [approval log](APPROVAL-LOG.md).
 
 ### DEF-UI-004 — accepted, 2026-11-29
 

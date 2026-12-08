@@ -129,14 +129,14 @@ export const useUserStore = create<AuthState & AuthActions>()(
           error: null,
         }),
 
-            logout: () =>
-              set({
-                user: null,
-                accessToken: null,
-                refreshToken: null,
-                isAuthenticated: false,
-                error: null,
-              }),
+      logout: () =>
+        set({
+          user: null,
+          accessToken: null,
+          refreshToken: null,
+          isAuthenticated: false,
+          error: null,
+        }),
 
       setLoading: (isLoading) => set({ isLoading }),
 

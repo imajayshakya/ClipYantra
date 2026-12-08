@@ -23,7 +23,8 @@ export const metadata: Metadata = {
     default: 'ClipYantra - AI-Powered Video Editing',
     template: '%s | ClipYantra',
   },
-  description: 'Transform long-form content into engaging short clips with AI-powered editing tools.',
+  description:
+    'Transform long-form content into engaging short clips with AI-powered editing tools.',
   keywords: ['video editing', 'AI', 'short clips', 'content creation', 'social media'],
   authors: [{ name: 'ClipYantra Team' }],
   creator: 'ClipYantra',
@@ -45,7 +46,8 @@ export const metadata: Metadata = {
     url: 'https://clipyantra.com',
     siteName: 'ClipYantra',
     title: 'ClipYantra - AI-Powered Video Editing',
-    description: 'Transform long-form content into engaging short clips with AI-powered editing tools.',
+    description:
+      'Transform long-form content into engaging short clips with AI-powered editing tools.',
     images: [
       {
         url: '/og-image.png',
@@ -58,7 +60,8 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'ClipYantra - AI-Powered Video Editing',
-    description: 'Transform long-form content into engaging short clips with AI-powered editing tools.',
+    description:
+      'Transform long-form content into engaging short clips with AI-powered editing tools.',
     images: ['/og-image.png'],
     creator: '@clipyantra',
   },
@@ -77,13 +80,13 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

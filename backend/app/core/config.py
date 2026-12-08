@@ -141,6 +141,24 @@ class Settings(BaseSettings):
     nvidia_nim_model: str = "parakeet-rnnt-1.1b"
     nvidia_nim_api_key: str | None = None
 
+    # Provider Evaluation (PROC-001-LIVE-01)
+    gemini_api_key: str | None = None
+    gemini_model_id: str = "gemini-4-hydrogen"
+    openai_api_key: str | None = None  # For evaluation (different from whisper)
+    openai_model_id: str = "gpt-4o-mini"
+    default_eval_provider: str = "gemini-4-hydrogen"
+
+    # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
+    # Azure OpenAI
+    azure_openai_endpoint: str | None = None
+    azure_openai_api_key: str | None = None
+    azure_openai_api_version: str = "2024-12-01-preview"
+    azure_openai_deployment_name: str | None = None  # Required: Azure deployment name
+    # Google Cloud Vertex AI (Gemini)
+    google_cloud_project: str | None = None
+    google_cloud_location: str = "us-central1"
+    google_application_credentials: str | None = None  # Path to service account JSON
+
     # Audio Extraction
     audio_sample_rate: int = 16000
     audio_channels: int = 1
@@ -486,6 +504,56 @@ class Settings(BaseSettings):
     @property
     def FFMPEG_MEMORY_LIMIT_MB(self) -> int:
         return self.ffmpeg_memory_limit_mb
+
+    # Provider Evaluation (PROC-001-LIVE-01)
+    @property
+    def GEMINI_API_KEY(self) -> str | None:
+        return self.gemini_api_key
+
+    @property
+    def GEMINI_MODEL_ID(self) -> str:
+        return self.gemini_model_id
+
+    @property
+    def OPENAI_API_KEY(self) -> str | None:
+        return self.openai_api_key
+
+    @property
+    def OPENAI_MODEL_ID(self) -> str:
+        return self.openai_model_id
+
+    @property
+    def DEFAULT_EVAL_PROVIDER(self) -> str:
+        return self.default_eval_provider
+
+    # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
+    @property
+    def AZURE_OPENAI_ENDPOINT(self) -> str | None:
+        return self.azure_openai_endpoint
+
+    @property
+    def AZURE_OPENAI_API_KEY(self) -> str | None:
+        return self.azure_openai_api_key
+
+    @property
+    def AZURE_OPENAI_API_VERSION(self) -> str:
+        return self.azure_openai_api_version
+
+    @property
+    def AZURE_OPENAI_DEPLOYMENT_NAME(self) -> str | None:
+        return self.azure_openai_deployment_name
+
+    @property
+    def GOOGLE_CLOUD_PROJECT(self) -> str | None:
+        return self.google_cloud_project
+
+    @property
+    def GOOGLE_CLOUD_LOCATION(self) -> str:
+        return self.google_cloud_location
+
+    @property
+    def GOOGLE_APPLICATION_CREDENTIALS(self) -> str | None:
+        return self.google_application_credentials
 
     @property
     def ENVIRONMENT(self) -> str:

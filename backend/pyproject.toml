@@ -28,6 +28,11 @@ dependencies = [
     "python-jose[cryptography]>=3.3.0",
     "passlib[bcrypt]>=1.7.4",
     "httpx>=0.27.0",
+    "google-genai>=0.3.0",
+    "openai>=1.50.0",
+    "tenacity>=8.2.0",
+    "google-cloud-aiplatform>=1.70.0",
+    "azure-identity>=1.15.0",
 ]
 
 [project.optional-dependencies]
@@ -41,6 +46,12 @@ dev = [
     "mypy>=1.9.0",
     "black>=24.0.0",
     "isort>=5.13.0",
+]
+test-posix = [
+    "boto3>=1.35.0",
+    "aiosqlite>=0.20.0",
+    "greenlet>=3.0.0",
+    "python-json-logger>=2.0.0",
 ]
 
 [tool.ruff]

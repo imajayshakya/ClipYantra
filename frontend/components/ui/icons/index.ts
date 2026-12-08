@@ -196,6 +196,9 @@ export {
   FileClock,
   FileSignature,
 
+  // AI & Brain
+  Brain,
+
   // Additional icons used in the app
   Scissors,
   ScissorsLineDashed,

@@ -11,13 +11,13 @@ export interface TimeRulerProps {
   className?: string;
 }
 
-export function TimeRuler({ 
-  duration, 
-  pixelsPerSecond, 
-  startTime = 0, 
+export function TimeRuler({
+  duration,
+  pixelsPerSecond,
+  startTime = 0,
   endTime,
   showMilliseconds = false,
-  className 
+  className,
 }: TimeRulerProps) {
   const maxTime = endTime || duration;
   const totalWidth = duration * pixelsPerSecond;
@@ -32,7 +32,7 @@ export function TimeRuler({
   const minorTicks = Array.from(
     { length: Math.floor(maxTime / minorTickInterval) + 1 },
     (_, i) => i * minorTickInterval
-  ).filter(t => t % majorTickInterval !== 0);
+  ).filter((t) => t % majorTickInterval !== 0);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -45,17 +45,14 @@ export function TimeRuler({
   };
 
   return (
-    <div 
-      className={`h-8 border-b border-border ${className || ''}`}
-      style={{ width: totalWidth }}
-    >
+    <div className={`h-8 border-b border-border ${className || ''}`} style={{ width: totalWidth }}>
       {majorTicks.map((tick) => (
         <div
           key={tick}
-          className="absolute top-0 bottom-0 w-px bg-border"
-          style={{ left: `${(tick * pixelsPerSecond / totalWidth) * 100}%` }}
+          className="absolute bottom-0 top-0 w-px bg-border"
+          style={{ left: `${((tick * pixelsPerSecond) / totalWidth) * 100}%` }}
         >
-          <span className="absolute bottom-full left-0 -translate-x-1/2 text-xs text-muted-foreground whitespace-nowrap mb-1">
+          <span className="text-muted-foreground absolute bottom-full left-0 mb-1 -translate-x-1/2 whitespace-nowrap text-xs">
             {formatTime(tick)}
           </span>
         </div>
@@ -63,8 +60,8 @@ export function TimeRuler({
       {minorTicks.map((tick) => (
         <div
           key={tick}
-          className="absolute top-1/2 bottom-0 w-px bg-border/50"
-          style={{ left: `${(tick * pixelsPerSecond / totalWidth) * 100}%` }}
+          className="bg-border/50 absolute bottom-0 top-1/2 w-px"
+          style={{ left: `${((tick * pixelsPerSecond) / totalWidth) * 100}%` }}
         />
       ))}
     </div>

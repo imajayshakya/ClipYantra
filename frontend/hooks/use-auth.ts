@@ -2,7 +2,13 @@
 
 import { useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUserStore, getAccessToken, setAccessToken, clearTokens, User } from '@/store/user-store';
+import {
+  useUserStore,
+  getAccessToken,
+  setAccessToken,
+  clearTokens,
+  User,
+} from '@/store/user-store';
 import { api, endpoints } from '@/lib/api';
 
 interface UseAuthOptions {
@@ -16,7 +22,12 @@ interface UseAuthReturn {
   isLoading: boolean;
   error: string | null;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
-  register: (data: { name: string; email: string; password: string; confirmPassword: string }) => Promise<void>;
+  register: (data: {
+    name: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateProfile: (data: Partial<User>) => Promise<void>;
@@ -82,49 +93,69 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
     };
 
     checkAuth();
-  }, [pathname, required, redirectTo, router, setUser, setTokens, setLoading, clearAuth, clearTokens]);
+  }, [
+    pathname,
+    required,
+    redirectTo,
+    router,
+    setUser,
+    setTokens,
+    setLoading,
+    clearAuth,
+    clearTokens,
+  ]);
 
-  const login = useCallback(async (email: string, password: string, rememberMe = false) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.post<{ user: User; access_token: string; refresh_token: string; expires_in: number }>(
-        endpoints.auth.login,
-        { email, password, remember_me: rememberMe }
-      );
-      setTokens(response.access_token, response.refresh_token);
-      setUser(response.user);
-      router.push('/dashboard');
-      router.refresh();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Login failed';
-      setError(message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setError, setTokens, setUser, router]);
+  const login = useCallback(
+    async (email: string, password: string, rememberMe = false) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await api.post<{
+          user: User;
+          access_token: string;
+          refresh_token: string;
+          expires_in: number;
+        }>(endpoints.auth.login, { email, password, remember_me: rememberMe });
+        setTokens(response.access_token, response.refresh_token);
+        setUser(response.user);
+        router.push('/dashboard');
+        router.refresh();
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Login failed';
+        setError(message);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError, setTokens, setUser, router]
+  );
 
-  const register = useCallback(async (data: { name: string; email: string; password: string; confirmPassword: string }) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.post<{ user: User; access_token: string; refresh_token: string; expires_in: number }>(
-        endpoints.auth.register,
-        data
-      );
-      setTokens(response.access_token, response.refresh_token);
-      setUser(response.user);
-      router.push('/dashboard');
-      router.refresh();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Registration failed';
-      setError(message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setError, setTokens, setUser, router]);
+  const register = useCallback(
+    async (data: { name: string; email: string; password: string; confirmPassword: string }) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await api.post<{
+          user: User;
+          access_token: string;
+          refresh_token: string;
+          expires_in: number;
+        }>(endpoints.auth.register, data);
+        setTokens(response.access_token, response.refresh_token);
+        setUser(response.user);
+        router.push('/dashboard');
+        router.refresh();
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Registration failed';
+        setError(message);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError, setTokens, setUser, router]
+  );
 
   const logout = useCallback(async () => {
     setLoading(true);
@@ -150,37 +181,43 @@ export function useAuth(options: UseAuthOptions = {}): UseAuthReturn {
     }
   }, [setUser]);
 
-  const updateProfile = useCallback(async (data: Partial<User>) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.put<{ user: User }>(endpoints.users.profile, data);
-      setUser(response.user);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to update profile';
-      setError(message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setError, setUser]);
+  const updateProfile = useCallback(
+    async (data: Partial<User>) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await api.put<{ user: User }>(endpoints.users.profile, data);
+        setUser(response.user);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to update profile';
+        setError(message);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError, setUser]
+  );
 
-  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      await api.post(endpoints.users.profile, {
-        current_password: currentPassword,
-        new_password: newPassword,
-      });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to change password';
-      setError(message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [setLoading, setError]);
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        await api.post(endpoints.users.profile, {
+          current_password: currentPassword,
+          new_password: newPassword,
+        });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to change password';
+        setError(message);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError]
+  );
 
   return {
     user,

@@ -15,22 +15,22 @@ export interface ZoomControlProps {
   className?: string;
 }
 
-export function ZoomControl({ 
-  zoom, 
-  minZoom = 0.1, 
-  maxZoom = 10, 
-  onZoomChange, 
-  onZoomIn, 
-  onZoomOut, 
+export function ZoomControl({
+  zoom,
+  minZoom = 0.1,
+  maxZoom = 10,
+  onZoomChange,
+  onZoomIn,
+  onZoomOut,
   onZoomReset,
-  className 
+  className,
 }: ZoomControlProps) {
   return (
     <div className={`flex items-center gap-2 ${className || ''}`}>
-      <Button 
-        variant="outline" 
-        size="icon" 
-        onClick={onZoomOut} 
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={onZoomOut}
         disabled={zoom <= minZoom}
         aria-label="Zoom out"
       >
@@ -44,26 +44,21 @@ export function ZoomControl({
           step={0.1}
           value={zoom}
           onChange={(e) => onZoomChange(parseFloat(e.target.value))}
-          className="w-full h-2 accent-primary"
+          className="accent-primary h-2 w-full"
           aria-label="Zoom level"
         />
       </div>
-      <Button 
-        variant="outline" 
-        size="icon" 
-        onClick={onZoomIn} 
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={onZoomIn}
         disabled={zoom >= maxZoom}
         aria-label="Zoom in"
       >
         <ZoomIn className="h-4 w-4" />
       </Button>
-      <Button 
-        variant="ghost" 
-        size="icon" 
-        onClick={onZoomReset} 
-        aria-label="Reset zoom"
-      >
-        <span className="text-xs font-mono">1x</span>
+      <Button variant="ghost" size="icon" onClick={onZoomReset} aria-label="Reset zoom">
+        <span className="font-mono text-xs">1x</span>
       </Button>
     </div>
   );

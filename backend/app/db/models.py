@@ -269,7 +269,7 @@ class MediaAsset(Base):
     __tablename__ = "media_assets"
     __table_args__ = (
         Index("ix_media_assets_source", "source_id"),
-        Index("uq_media_assets_original_source", "source_id", unique=True, postgresql_where=sa.text("asset_role = 'original'")), 
+        Index("uq_media_assets_original_source", "source_id", unique=True, postgresql_where=sa.text("asset_role = 'original'")),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
@@ -466,3 +466,126 @@ class KeyframeCleanup(Base):
         nullable=False,
         default=utc_now,
     )
+
+
+class ClipCandidate(Base):
+    __tablename__ = "clip_candidates"
+    __table_args__ = (
+        Index("ix_clip_candidates_source_video", "source_video_id"),
+        Index("ix_clip_candidates_status", "status"),
+        Index("ix_clip_candidates_analysis_job", "analysis_job_id"),
+        Index("ix_clip_candidates_time_range", "source_video_id", "start_source_ms", "end_source_ms"),
+    )
+
+    candidate_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    source_video_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("source_videos.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    start_source_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    end_source_ms: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="discovered")
+    score_breakdown: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    transcript_excerpt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    provider_evaluations: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    analysis_job_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("processing_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+
+class ModelEvaluation(Base):
+    __tablename__ = "model_evaluations"
+    __table_args__ = (
+        Index("ix_model_evaluations_candidate", "candidate_id"),
+        Index("ix_model_evaluations_provider_model", "provider", "model"),
+    )
+
+    evaluation_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    candidate_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("clip_candidates.candidate_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    rubric_scores: Mapped[dict] = mapped_column(JSON, nullable=False)
+    raw_output_ref: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    cost_estimate_usd: Mapped[float | None] = mapped_column(Numeric(10, 6), nullable=True)
+    tokens_input: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tokens_output: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+
+
+class RoutingResolution(Base):
+    __tablename__ = "routing_resolutions"
+    __table_args__ = (
+        Index("ix_routing_resolutions_workspace_profile_job", "workspace_id", "content_profile", "job_kind"),
+        Index("ix_routing_resolutions_provider_model", "selected_provider", "selected_model"),
+    )
+
+    resolution_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    content_profile: Mapped[str] = mapped_column(String(32), nullable=False)
+    job_kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    selected_provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    selected_model: Mapped[str] = mapped_column(String(128), nullable=False)
+    routing_mode: Mapped[str] = mapped_column(String(32), nullable=False)
+    policy_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+
+
+class JobCheckpoint(Base):
+    __tablename__ = "job_checkpoints"
+    __table_args__ = (
+        Index("ix_job_checkpoints_job", "job_id"),
+        Index("ix_job_checkpoints_status", "status"),
+        UniqueConstraint("job_id", "stage_name", name="uq_job_checkpoint_stage"),
+    )
+
+    checkpoint_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    job_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("processing_jobs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    stage_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    stage_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    error: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

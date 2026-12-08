@@ -14,7 +14,7 @@ export function TrackInspector({ trackId, onUpdate }: TrackInspectorProps) {
     return (
       <Card>
         <CardHeader title="Track Inspector" />
-        <CardContent className="text-center py-8 text-muted-foreground">
+        <CardContent className="text-muted-foreground py-8 text-center">
           Select a track to inspect
         </CardContent>
       </Card>
