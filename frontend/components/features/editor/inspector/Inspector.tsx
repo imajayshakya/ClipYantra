@@ -31,39 +31,39 @@ export function Inspector({
 }: InspectorProps) {
   if (!selectedItem) {
     return (
-      <div className={cn('flex flex-col h-full bg-surface-50 dark:bg-surface-900 p-6', className)}>
-        <div className="flex-1 flex flex-col items-center justify-center text-surface-500">
-          <Settings className="h-16 w-16 mb-4 opacity-30" />
+      <div className={cn('flex h-full flex-col bg-surface-50 p-6 dark:bg-surface-900', className)}>
+        <div className="flex flex-1 flex-col items-center justify-center text-surface-500">
+          <Settings className="mb-4 h-16 w-16 opacity-30" />
           <h3 className="text-lg font-medium">No selection</h3>
-          <p className="text-sm mt-1">Select a clip, track, or effect to inspect</p>
+          <p className="mt-1 text-sm">Select a clip, track, or effect to inspect</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className={cn('flex flex-col h-full bg-surface-50 dark:bg-surface-900', className)}>
+    <div className={cn('flex h-full flex-col bg-surface-50 dark:bg-surface-900', className)}>
       {/* Header */}
-      <div className="p-4 border-b border-surface-200 dark:border-surface-700 flex items-center justify-between">
+      <div className="flex items-center justify-between border-b border-surface-200 p-4 dark:border-surface-700">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 capitalize">
+          <h2 className="text-lg font-semibold capitalize text-surface-900 dark:text-surface-100">
             {selectedItem.type} inspector
           </h2>
-          <span className="px-2 py-0.5 text-xs font-medium bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 rounded-full">
+          <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">
             {selectedItem.id.slice(0, 8)}...
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={() => onDuplicate(selectedItem.id)}
-            className="p-2 text-surface-500 hover:text-surface-700 dark:hover:text-surface-300 transition-colors rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800"
+            className="rounded-lg p-2 text-surface-500 transition-colors hover:bg-surface-100 hover:text-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-300"
             aria-label="Duplicate"
           >
             <Copy className="h-4 w-4" />
           </button>
           <button
             onClick={() => onDelete(selectedItem.id)}
-            className="p-2 text-red-500 hover:text-red-700 transition-colors rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30"
+            className="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-900/30"
             aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
@@ -72,7 +72,7 @@ export function Inspector({
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+      <div className="flex-1 space-y-6 overflow-y-auto p-4">
         {selectedItem.type === 'clip' && (
           <ClipInspectorPanel
             clip={selectedItem.data}
@@ -137,7 +137,11 @@ function ClipInspectorPanel({
   return (
     <div className="space-y-6">
       {/* Transform */}
-      <InspectorSection title="Transform" expanded={expandedSections.transform ?? true} onToggle={() => toggleSection('transform')}>
+      <InspectorSection
+        title="Transform"
+        expanded={expandedSections.transform ?? true}
+        onToggle={() => toggleSection('transform')}
+      >
         <div className="space-y-4">
           <InspectorRow label="Position">
             <div className="flex gap-2">
@@ -220,15 +224,29 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Appearance */}
-      <InspectorSection title="Appearance" expanded={expandedSections.appearance ?? true} onToggle={() => toggleSection('appearance')}>
+      <InspectorSection
+        title="Appearance"
+        expanded={expandedSections.appearance ?? true}
+        onToggle={() => toggleSection('appearance')}
+      >
         <div className="space-y-4">
           <InspectorRow label="Blend Mode">
             <SelectInput
               value={clip.blendMode || 'normal'}
               onChange={(v) => onPropertyChange('blendMode', v)}
               options={[
-                'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten',
-                'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion'
+                'normal',
+                'multiply',
+                'screen',
+                'overlay',
+                'darken',
+                'lighten',
+                'color-dodge',
+                'color-burn',
+                'hard-light',
+                'soft-light',
+                'difference',
+                'exclusion',
               ]}
             />
           </InspectorRow>
@@ -236,7 +254,17 @@ function ClipInspectorPanel({
             <SelectInput
               value={clip.filter || 'none'}
               onChange={(v) => onPropertyChange('filter', v)}
-              options={['none', 'grayscale', 'sepia', 'invert', 'blur', 'brightness', 'contrast', 'hue-rotate', 'saturate']}
+              options={[
+                'none',
+                'grayscale',
+                'sepia',
+                'invert',
+                'blur',
+                'brightness',
+                'contrast',
+                'hue-rotate',
+                'saturate',
+              ]}
             />
           </InspectorRow>
           <InspectorRow label="Filter Intensity">
@@ -252,24 +280,35 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Effects */}
-      <InspectorSection title="Effects" expanded={expandedSections.effects ?? true} onToggle={() => toggleSection('effects')}>
+      <InspectorSection
+        title="Effects"
+        expanded={expandedSections.effects ?? true}
+        onToggle={() => toggleSection('effects')}
+      >
         <div className="space-y-4">
           {/* Applied effects */}
           {clip.effects?.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-sm font-medium text-surface-700 dark:text-surface-300">Applied Effects</h4>
+              <h4 className="text-sm font-medium text-surface-700 dark:text-surface-300">
+                Applied Effects
+              </h4>
               {clip.effects.map((effect: any) => (
-                <div key={effect.id} className="flex items-center justify-between p-3 bg-surface-100 dark:bg-surface-800 rounded-lg">
+                <div
+                  key={effect.id}
+                  className="flex items-center justify-between rounded-lg bg-surface-100 p-3 dark:bg-surface-800"
+                >
                   <div className="flex items-center gap-3">
-                                      <Settings className="h-5 w-5 text-surface-500" />
+                    <Settings className="h-5 w-5 text-surface-500" />
                     <div>
-                      <p className="text-sm font-medium text-surface-900 dark:text-surface-100">{effect.name}</p>
+                      <p className="text-sm font-medium text-surface-900 dark:text-surface-100">
+                        {effect.name}
+                      </p>
                       <p className="text-xs text-surface-500">{effect.category}</p>
                     </div>
                   </div>
                   <button
                     onClick={() => onRemoveEffect(effect.id)}
-                    className="p-1.5 text-surface-400 hover:text-red-500 transition-colors rounded hover:bg-surface-200 dark:hover:bg-surface-700"
+                    className="rounded p-1.5 text-surface-400 transition-colors hover:bg-surface-200 hover:text-red-500 dark:hover:bg-surface-700"
                     aria-label={`Remove ${effect.name}`}
                   >
                     <X className="h-4 w-4" />
@@ -280,14 +319,16 @@ function ClipInspectorPanel({
           )}
 
           {/* Add effect */}
-          <div className="pt-2 border-t border-surface-200 dark:border-surface-700">
-            <h4 className="text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">Add Effect</h4>
+          <div className="border-t border-surface-200 pt-2 dark:border-surface-700">
+            <h4 className="mb-2 text-sm font-medium text-surface-700 dark:text-surface-300">
+              Add Effect
+            </h4>
             <div className="flex flex-wrap gap-2">
               {availableEffects.map((effect) => (
                 <button
                   key={effect}
                   onClick={() => onAddEffect(effect)}
-                  className="px-3 py-1.5 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/30 hover:border-brand-300 dark:hover:border-brand-700 transition-all"
+                  className="rounded-lg border border-surface-200 bg-surface-100 px-3 py-1.5 text-sm transition-all hover:border-brand-300 hover:bg-brand-50 dark:border-surface-700 dark:bg-surface-800 dark:hover:border-brand-700 dark:hover:bg-brand-900/30"
                 >
                   {effect}
                 </button>
@@ -298,7 +339,11 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Audio */}
-      <InspectorSection title="Audio" expanded={expandedSections.audio ?? true} onToggle={() => toggleSection('audio')}>
+      <InspectorSection
+        title="Audio"
+        expanded={expandedSections.audio ?? true}
+        onToggle={() => toggleSection('audio')}
+      >
         <div className="space-y-4">
           <InspectorRow label="Volume">
             <SliderInput
@@ -346,17 +391,29 @@ function ClipInspectorPanel({
       </InspectorSection>
 
       {/* Metadata */}
-      <InspectorSection title="Metadata" expanded={expandedSections.metadata ?? false} onToggle={() => toggleSection('metadata')}>
+      <InspectorSection
+        title="Metadata"
+        expanded={expandedSections.metadata ?? false}
+        onToggle={() => toggleSection('metadata')}
+      >
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
             <span className="text-surface-500">Duration</span>
-            <span className="text-surface-900 dark:text-surface-100 font-mono">{clip.duration?.toFixed(2)}s</span>
+            <span className="font-mono text-surface-900 dark:text-surface-100">
+              {clip.duration?.toFixed(2)}s
+            </span>
             <span className="text-surface-500">Start Time</span>
-            <span className="text-surface-900 dark:text-surface-100 font-mono">{clip.startTime?.toFixed(2)}s</span>
+            <span className="font-mono text-surface-900 dark:text-surface-100">
+              {clip.startTime?.toFixed(2)}s
+            </span>
             <span className="text-surface-500">End Time</span>
-            <span className="text-surface-900 dark:text-surface-100 font-mono">{clip.endTime?.toFixed(2)}s</span>
+            <span className="font-mono text-surface-900 dark:text-surface-100">
+              {clip.endTime?.toFixed(2)}s
+            </span>
             <span className="text-surface-500">Media ID</span>
-            <span className="text-surface-900 dark:text-surface-100 font-mono truncate max-w-[150px]">{clip.mediaId}</span>
+            <span className="max-w-[150px] truncate font-mono text-surface-900 dark:text-surface-100">
+              {clip.mediaId}
+            </span>
           </div>
         </div>
       </InspectorSection>
@@ -381,7 +438,7 @@ function TrackInspectorPanel({
               type="text"
               value={track.name}
               onChange={(e) => onPropertyChange('name', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full rounded-lg border border-surface-200 bg-surface-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-700 dark:bg-surface-800"
             />
           </InspectorRow>
           <InspectorRow label="Type">
@@ -511,7 +568,7 @@ function ProjectInspectorPanel({
               type="text"
               value={project.name}
               onChange={(e) => onPropertyChange('name', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full rounded-lg border border-surface-200 bg-surface-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-700 dark:bg-surface-800"
             />
           </InspectorRow>
           <InspectorRow label="Resolution">
@@ -519,14 +576,18 @@ function ProjectInspectorPanel({
               <NumberInput
                 label="Width"
                 value={project.resolution?.width || 1920}
-                onChange={(v) => onPropertyChange('resolution', { ...project.resolution, width: v })}
+                onChange={(v) =>
+                  onPropertyChange('resolution', { ...project.resolution, width: v })
+                }
                 step={1}
                 min={1}
               />
               <NumberInput
                 label="Height"
                 value={project.resolution?.height || 1080}
-                onChange={(v) => onPropertyChange('resolution', { ...project.resolution, height: v })}
+                onChange={(v) =>
+                  onPropertyChange('resolution', { ...project.resolution, height: v })
+                }
                 step={1}
                 min={1}
               />
@@ -555,24 +616,33 @@ function ProjectInspectorPanel({
 }
 
 // Shared Inspector Components
-function InspectorSection({ title, expanded, onToggle, children }: {
+function InspectorSection({
+  title,
+  expanded,
+  onToggle,
+  children,
+}: {
   title: string;
   expanded: boolean;
   onToggle: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700 overflow-hidden">
+    <div className="overflow-hidden rounded-lg border border-surface-200 bg-white dark:border-surface-700 dark:bg-surface-800">
       <button
         onClick={onToggle}
-        className="w-full px-4 py-3 flex items-center justify-between hover:bg-surface-50 dark:hover:bg-surface-700/50 transition-colors"
+        className="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-surface-50 dark:hover:bg-surface-700/50"
         aria-expanded={expanded}
       >
         <h3 className="font-medium text-surface-900 dark:text-surface-100">{title}</h3>
-        {expanded ? <ChevronUp className="h-5 w-5 text-surface-500" /> : <ChevronDown className="h-5 w-5 text-surface-500" />}
+        {expanded ? (
+          <ChevronUp className="h-5 w-5 text-surface-500" />
+        ) : (
+          <ChevronDown className="h-5 w-5 text-surface-500" />
+        )}
       </button>
       {expanded && (
-        <div className="px-4 pb-4 border-t border-surface-200 dark:border-surface-700 animate-in slide-in-from-top-2 duration-150">
+        <div className="animate-in slide-in-from-top-2 border-t border-surface-200 px-4 pb-4 duration-150 dark:border-surface-700">
           {children}
         </div>
       )}
@@ -583,7 +653,9 @@ function InspectorSection({ title, expanded, onToggle, children }: {
 function InspectorRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-4">
-      <label className="w-28 text-sm text-surface-600 dark:text-surface-400 font-medium shrink-0">{label}</label>
+      <label className="w-28 shrink-0 text-sm font-medium text-surface-600 dark:text-surface-400">
+        {label}
+      </label>
       <div className="flex-1">{children}</div>
     </div>
   );
@@ -615,7 +687,7 @@ function NumberInput({
         step={step}
         min={min}
         max={max}
-        className="w-20 px-2 py-1.5 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 text-right"
+        className="w-20 rounded-lg border border-surface-200 bg-surface-100 px-2 py-1.5 text-right text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-700 dark:bg-surface-800"
       />
       {unit && <span className="text-xs text-surface-500">{unit}</span>}
     </div>
@@ -636,7 +708,7 @@ function SliderInput({
   step?: number;
 }) {
   return (
-    <div className="flex items-center gap-3 flex-1 max-w-xs">
+    <div className="flex max-w-xs flex-1 items-center gap-3">
       <input
         type="range"
         value={value}
@@ -644,9 +716,9 @@ function SliderInput({
         min={min}
         max={max}
         step={step}
-        className="flex-1 h-1.5 bg-surface-200 dark:bg-surface-700 rounded-lg appearance-none accent-brand-500 cursor-pointer"
+        className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-surface-200 accent-brand-500 dark:bg-surface-700"
       />
-      <span className="w-12 text-sm text-right text-surface-900 dark:text-surface-100 font-mono">
+      <span className="w-12 text-right font-mono text-sm text-surface-900 dark:text-surface-100">
         {(value * 100).toFixed(0)}%
       </span>
     </div>
@@ -664,7 +736,7 @@ function CheckboxInput({
     <button
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative w-10 h-6 rounded-full transition-colors',
+        'relative h-6 w-10 rounded-full transition-colors',
         checked ? 'bg-brand-500' : 'bg-surface-200 dark:bg-surface-700'
       )}
       role="switch"
@@ -672,7 +744,7 @@ function CheckboxInput({
     >
       <span
         className={cn(
-          'absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform',
+          'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform',
           checked ? 'translate-x-5' : 'translate-x-0.5'
         )}
       />
@@ -693,35 +765,31 @@ function SelectInput({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full max-w-xs px-3 py-2 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
+      className="w-full max-w-xs rounded-lg border border-surface-200 bg-surface-100 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-700 dark:bg-surface-800"
     >
       {options.map((option) => (
-        <option key={option} value={option}>{option}</option>
+        <option key={option} value={option}>
+          {option}
+        </option>
       ))}
     </select>
   );
 }
 
-function ColorInput({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
+function ColorInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <div className="flex items-center gap-2">
       <input
         type="color"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-10 h-10 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer"
+        className="h-10 w-10 cursor-pointer rounded-lg border border-surface-200 dark:border-surface-700"
       />
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-24 px-2 py-1.5 text-sm bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono uppercase"
+        className="w-24 rounded-lg border border-surface-200 bg-surface-100 px-2 py-1.5 font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-700 dark:bg-surface-800"
       />
     </div>
   );

@@ -202,8 +202,7 @@ export const useProjectStore = create<ProjectState>()(
       // Projects
       setProjects: (projects) => set({ projects }),
 
-      addProject: (project) =>
-        set((state) => ({ projects: [project, ...state.projects] })),
+      addProject: (project) => set((state) => ({ projects: [project, ...state.projects] })),
 
       updateProject: (id, updates) =>
         set((state) => ({
@@ -319,23 +318,20 @@ export const useProjectStore = create<ProjectState>()(
 
       updateTranscript: (id, updates) =>
         set((state) => ({
-          transcripts: state.transcripts.map((t) =>
-            t.id === id ? { ...t, ...updates } : t
-          ),
+          transcripts: state.transcripts.map((t) => (t.id === id ? { ...t, ...updates } : t)),
         })),
 
       // Timeline
-      setTimeline: (timeline) =>
-        set((state) => ({ timeline: { ...state.timeline, ...timeline } })),
+      setTimeline: (timeline) => set((state) => ({ timeline: { ...state.timeline, ...timeline } })),
 
-      setPlayhead: (playhead) =>
-        set((state) => ({ timeline: { ...state.timeline, playhead } })),
+      setPlayhead: (playhead) => set((state) => ({ timeline: { ...state.timeline, playhead } })),
 
       setZoom: (zoom) =>
-        set((state) => ({ timeline: { ...state.timeline, zoom: Math.max(0.1, Math.min(100, zoom)) } })),
+        set((state) => ({
+          timeline: { ...state.timeline, zoom: Math.max(0.1, Math.min(100, zoom)) },
+        })),
 
-      setPlaying: (isPlaying) =>
-        set((state) => ({ timeline: { ...state.timeline, isPlaying } })),
+      setPlaying: (isPlaying) => set((state) => ({ timeline: { ...state.timeline, isPlaying } })),
 
       toggleLoop: () =>
         set((state) => ({
@@ -370,18 +366,15 @@ export const useProjectStore = create<ProjectState>()(
         })),
 
       // UI
-      toggleSidebar: () =>
-        set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
 
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 
-      toggleInspector: () =>
-        set((state) => ({ inspectorOpen: !state.inspectorOpen })),
+      toggleInspector: () => set((state) => ({ inspectorOpen: !state.inspectorOpen })),
 
       setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
 
-      toggleTranscript: () =>
-        set((state) => ({ transcriptOpen: !state.transcriptOpen })),
+      toggleTranscript: () => set((state) => ({ transcriptOpen: !state.transcriptOpen })),
 
       setTranscriptOpen: (transcriptOpen) => set({ transcriptOpen }),
 

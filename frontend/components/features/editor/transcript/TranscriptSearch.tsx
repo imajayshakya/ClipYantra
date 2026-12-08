@@ -12,16 +12,16 @@ export interface TranscriptSearchProps {
   className?: string;
 }
 
-export function TranscriptSearch({ 
-  value, 
-  onChange, 
-  onClear, 
+export function TranscriptSearch({
+  value,
+  onChange,
+  onClear,
   placeholder = 'Search transcript...',
-  className 
+  className,
 }: TranscriptSearchProps) {
   return (
     <div className={`relative ${className || ''}`}>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <Search className="text-muted-foreground absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
       <Input
         type="search"
         value={value}
@@ -32,11 +32,14 @@ export function TranscriptSearch({
       />
       {value && (
         <button
-          onClick={(e) => { e.preventDefault(); onClear(); }}
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-accent rounded"
+          onClick={(e) => {
+            e.preventDefault();
+            onClear();
+          }}
+          className="hover:bg-accent absolute right-3 top-1/2 -translate-y-1/2 rounded p-1"
           aria-label="Clear search"
         >
-          <X className="h-4 w-4 text-muted-foreground" />
+          <X className="text-muted-foreground h-4 w-4" />
         </button>
       )}
     </div>

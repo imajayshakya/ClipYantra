@@ -10,16 +10,12 @@ export interface FullscreenButtonProps {
   className?: string;
 }
 
-export function FullscreenButton({ 
-  isFullscreen, 
-  onToggle,
-  className 
-}: FullscreenButtonProps) {
+export function FullscreenButton({ isFullscreen, onToggle, className }: FullscreenButtonProps) {
   return (
-    <Button 
-      variant="ghost" 
-      size="icon" 
-      onClick={onToggle} 
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={onToggle}
       aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
       className={className}
     >

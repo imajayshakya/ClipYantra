@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, health, scenes, transcription
+from app.api.v1.endpoints import auth, health, processing, scenes, transcription, providers, user_preferences
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -15,6 +15,16 @@ api_router.include_router(transcription.router, tags=["transcription"])
 
 # Scene detection endpoints (ING-004)
 api_router.include_router(scenes.router, tags=["scenes"])
+
+# Processing endpoints (PROC-001)
+api_router.include_router(processing.router, tags=["processing"])
+api_router.include_router(processing.jobs_router, tags=["processing"])
+
+# Provider evaluation endpoints (PROC-001-LIVE-01)
+api_router.include_router(providers.router, tags=["providers"])
+
+# User preferences endpoints (PROC-001-LIVE-03)
+api_router.include_router(user_preferences.router, tags=["user"])
 
 # Source management endpoints
 # Note: source_store will be injected via create_app, so we don't include it here

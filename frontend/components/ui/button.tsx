@@ -13,11 +13,16 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const buttonStyles = {
   base: 'inline-flex items-center justify-center font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]',
   variants: {
-    primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm hover:shadow-md',
-    secondary: 'bg-surface-200 text-surface-900 hover:bg-surface-300 active:bg-surface-400 dark:bg-surface-700 dark:text-surface-100 dark:hover:bg-surface-600 dark:active:bg-surface-500',
-    outline: 'border-2 border-surface-300 bg-transparent hover:bg-surface-100 active:bg-surface-200 dark:border-surface-600 dark:hover:bg-surface-800 dark:active:bg-surface-700',
-    ghost: 'bg-transparent hover:bg-surface-100 active:bg-surface-200 dark:hover:bg-surface-800 dark:active:bg-surface-700',
-    destructive: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm hover:shadow-md',
+    primary:
+      'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm hover:shadow-md',
+    secondary:
+      'bg-surface-200 text-surface-900 hover:bg-surface-300 active:bg-surface-400 dark:bg-surface-700 dark:text-surface-100 dark:hover:bg-surface-600 dark:active:bg-surface-500',
+    outline:
+      'border-2 border-surface-300 bg-transparent hover:bg-surface-100 active:bg-surface-200 dark:border-surface-600 dark:hover:bg-surface-800 dark:active:bg-surface-700',
+    ghost:
+      'bg-transparent hover:bg-surface-100 active:bg-surface-200 dark:hover:bg-surface-800 dark:active:bg-surface-700',
+    destructive:
+      'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm hover:shadow-md',
     link: 'bg-transparent text-brand-600 underline-offset-4 hover:underline dark:text-brand-400',
   },
   sizes: {
@@ -31,7 +36,19 @@ const buttonStyles = {
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', loading = false, fullWidth = false, children, disabled, ...props }, ref) => {
+  (
+    {
+      className,
+      variant = 'primary',
+      size = 'md',
+      loading = false,
+      fullWidth = false,
+      children,
+      disabled,
+      ...props
+    },
+    ref
+  ) => {
     const isDisabled = disabled || loading;
 
     return (
@@ -51,7 +68,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {loading && (
           <svg
-            className="animate-spin h-4 w-4"
+            className="h-4 w-4 animate-spin"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -89,7 +106,10 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
-  ({ className, variant = 'ghost', size = 'md', 'aria-label': ariaLabel, children, ...props }, ref) => {
+  (
+    { className, variant = 'ghost', size = 'md', 'aria-label': ariaLabel, children, ...props },
+    ref
+  ) => {
     return (
       <Button
         ref={ref}

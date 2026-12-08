@@ -85,25 +85,25 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `NEXT_PUBLIC_API_URL` | Backend API URL | `http://localhost:8000` |
-| `NEXT_PUBLIC_WS_URL` | WebSocket URL | `ws://localhost:8000` |
-| `NEXTAUTH_URL` | NextAuth callback URL | `http://localhost:3000` |
-| `NEXTAUTH_SECRET` | NextAuth secret key | Required in production |
+| Variable              | Description           | Default                 |
+| --------------------- | --------------------- | ----------------------- |
+| `NEXT_PUBLIC_API_URL` | Backend API URL       | `http://localhost:8000` |
+| `NEXT_PUBLIC_WS_URL`  | WebSocket URL         | `ws://localhost:8000`   |
+| `NEXTAUTH_URL`        | NextAuth callback URL | `http://localhost:3000` |
+| `NEXTAUTH_SECRET`     | NextAuth secret key   | Required in production  |
 
 ## Available Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run format` | Format with Prettier |
-| `npm run type-check` | Run TypeScript compiler |
-| `npm run test` | Run tests |
-| `npm run test:watch` | Run tests in watch mode |
+| Command                 | Description              |
+| ----------------------- | ------------------------ |
+| `npm run dev`           | Start development server |
+| `npm run build`         | Build for production     |
+| `npm run start`         | Start production server  |
+| `npm run lint`          | Run ESLint               |
+| `npm run format`        | Format with Prettier     |
+| `npm run type-check`    | Run TypeScript compiler  |
+| `npm run test`          | Run tests                |
+| `npm run test:watch`    | Run tests in watch mode  |
 | `npm run test:coverage` | Generate coverage report |
 
 ## Design System
@@ -141,6 +141,7 @@ The design system uses CSS variables for theming:
 ### Components
 
 Base components in `components/ui/`:
+
 - `Button` - Multiple variants (primary, secondary, outline, ghost, destructive, link)
 - `Input` / `Textarea` / `Select` - Form controls with validation
 - `Checkbox` / `RadioGroup` / `Switch` - Input types
@@ -150,11 +151,13 @@ Base components in `components/ui/`:
 ## State Management
 
 ### User Store (`store/user-store.ts`)
+
 - Authentication state (user, tokens, session)
 - Theme preference
 - Notification preferences
 
 ### Project Store (`store/project-store.ts`)
+
 - Current project and clips
 - Timeline state (tracks, clips, playhead)
 - Media library
@@ -166,12 +169,14 @@ Base components in `components/ui/`:
 ## Routing
 
 Route groups organize the application:
+
 - `(auth)` - Public pages (login, register)
 - `(dashboard)` - Protected pages requiring authentication
 
 ## API Client
 
 The Axios client in `lib/api.ts` provides:
+
 - Automatic token attachment
 - Token refresh on 401
 - Request/response interceptors

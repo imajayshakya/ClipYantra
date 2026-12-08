@@ -2,15 +2,15 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { 
-  Play, 
-  Pause, 
-  SkipBack, 
-  SkipForward, 
-  Volume2, 
+import {
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Volume2,
   VolumeX,
   Maximize,
-  Minimize
+  Minimize,
 } from '@/components/ui/icons';
 
 export interface PreviewControlsProps {
@@ -26,35 +26,50 @@ export interface PreviewControlsProps {
   className?: string;
 }
 
-export function PreviewControls({ 
-  isPlaying, 
-  onPlay, 
-  onPause, 
-  onSeekBackward, 
-  onSeekForward, 
-  onVolumeToggle, 
-  isMuted, 
-  onFullscreen, 
+export function PreviewControls({
+  isPlaying,
+  onPlay,
+  onPause,
+  onSeekBackward,
+  onSeekForward,
+  onVolumeToggle,
+  isMuted,
+  onFullscreen,
   isFullscreen,
-  className 
+  className,
 }: PreviewControlsProps) {
   return (
     <div className={`flex items-center gap-2 px-4 py-2 ${className || ''}`}>
       <Button variant="ghost" size="icon" onClick={onSeekBackward} aria-label="Seek backward 10s">
         <SkipBack className="h-5 w-5" />
       </Button>
-      <Button variant="ghost" size="icon" onClick={isPlaying ? onPause : onPlay} aria-label={isPlaying ? 'Pause' : 'Play'}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={isPlaying ? onPause : onPlay}
+        aria-label={isPlaying ? 'Pause' : 'Play'}
+      >
         {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
       </Button>
       <Button variant="ghost" size="icon" onClick={onSeekForward} aria-label="Seek forward 10s">
         <SkipForward className="h-5 w-5" />
       </Button>
-      <div className="w-px h-8 bg-border mx-2" />
-      <Button variant="ghost" size="icon" onClick={onVolumeToggle} aria-label={isMuted ? 'Unmute' : 'Mute'}>
+      <div className="mx-2 h-8 w-px bg-border" />
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onVolumeToggle}
+        aria-label={isMuted ? 'Unmute' : 'Mute'}
+      >
         {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
       </Button>
-      <div className="w-px h-8 bg-border mx-2" />
-      <Button variant="ghost" size="icon" onClick={onFullscreen} aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}>
+      <div className="mx-2 h-8 w-px bg-border" />
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onFullscreen}
+        aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      >
         {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
       </Button>
     </div>

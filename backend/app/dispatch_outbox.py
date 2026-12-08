@@ -12,11 +12,15 @@ from app.services.outbox_dispatcher import OutboxDispatcher
 
 def celery_sender(client: Celery) -> Callable[[str, str, str], None]:
     def send(job_kind: str, job_id: str, event_id: str) -> None:
-        if job_kind != "scene_detection":
+        task_names = {
+            "scene_detection": "clipyantra.jobs.scene_detection.v1",
+            "candidate_analysis": "clipyantra.jobs.candidate_analysis.v1",
+        }
+        if job_kind not in task_names:
             raise ValueError("unsupported job kind")
         # This versioned envelope carries a job ID, not a media asset ID.
         client.send_task(
-            "clipyantra.jobs.scene_detection.v1",
+            task_names[job_kind],
             kwargs={"job_id": job_id, "event_id": event_id, "version": 1},
             task_id=job_id,
             queue="clipyantra.processing.v1",

@@ -14,7 +14,7 @@ export function TransformControls({ clipId, onUpdate }: TransformControlsProps) 
     return (
       <Card>
         <CardHeader title="Transform Controls" />
-        <CardContent className="text-center py-8 text-muted-foreground">
+        <CardContent className="text-muted-foreground py-8 text-center">
           Select a clip to transform
         </CardContent>
       </Card>

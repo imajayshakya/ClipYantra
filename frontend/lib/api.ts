@@ -7,7 +7,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const axiosAny = axios as any;
 
 class ApiClient {
-    private client: ReturnType<typeof axiosAny.create>;
+  private client: ReturnType<typeof axiosAny.create>;
 
   constructor() {
     this.client = axiosAny.create({
@@ -47,9 +47,9 @@ class ApiClient {
           try {
             const refreshToken = getAccessToken(); // In real app, get from secure storage
             if (refreshToken) {
-                        const response = await axiosAny.post(`${API_URL}/auth/refresh`, {
+              const response = (await axiosAny.post(`${API_URL}/auth/refresh`, {
                 refresh_token: refreshToken,
-                        }) as { data: { access_token: string } };
+              })) as { data: { access_token: string } };
               const { access_token } = response.data;
               setAccessToken(access_token);
               if (originalRequest.headers) {
@@ -73,37 +73,33 @@ class ApiClient {
 
   // Generic request methods
   async get<T>(url: string, config?: any) {
-      const response = await this.client.get(url, config);
-      return response.data as T;
+    const response = await this.client.get(url, config);
+    return response.data as T;
   }
 
   async post<T>(url: string, data?: unknown, config?: any) {
-      const response = await this.client.post(url, data, config);
-      return response.data as T;
+    const response = await this.client.post(url, data, config);
+    return response.data as T;
   }
 
   async put<T>(url: string, data?: unknown, config?: any) {
-      const response = await this.client.put(url, data, config);
-      return response.data as T;
+    const response = await this.client.put(url, data, config);
+    return response.data as T;
   }
 
   async patch<T>(url: string, data?: unknown, config?: any) {
-      const response = await this.client.patch(url, data, config);
-      return response.data as T;
+    const response = await this.client.patch(url, data, config);
+    return response.data as T;
   }
 
   async delete<T>(url: string, config?: any) {
-      const response = await this.client.delete(url, config);
-      return response.data as T;
+    const response = await this.client.delete(url, config);
+    return response.data as T;
   }
 
   // Upload with progress
-  async upload<T>(
-    url: string,
-    formData: FormData,
-    onProgress?: (progress: number) => void
-  ) {
-      const response = await this.client.post(url, formData, {
+  async upload<T>(url: string, formData: FormData, onProgress?: (progress: number) => void) {
+    const response = await this.client.post(url, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress: (progressEvent: any) => {
         if (progressEvent.total && onProgress) {
@@ -112,7 +108,7 @@ class ApiClient {
         }
       },
     });
-      return response.data as T;
+    return response.data as T;
   }
 
   // Health check
@@ -164,6 +160,13 @@ export const endpoints = {
     update: '/users/profile',
     settings: '/users/settings',
     sessions: '/users/sessions',
+    preferences: '/user/preferences',
+  },
+  providers: {
+    evaluation: '/providers/evaluation',
+    evaluationHealth: '/providers/evaluation/health',
+    capability: (providerId: string) => `/providers/evaluation/${providerId}/capabilities`,
+    health: (providerId: string) => `/providers/evaluation/${providerId}/health`,
   },
   teams: {
     list: '/teams',

@@ -1,6 +1,6 @@
-# Project state — 2026-12-05
+# Project state — 2026-12-06
 
-**Mode:** GUIDED. **Current gate:** ING-004 accepted; PROC-001 reconciliation v1 approved and NVIDIA API Catalog selected, with prerequisites/readiness still blocked. Next eligible action is approval of `DEF-ING-003-001`, not PROC-001 implementation. No release authorization.
+**Mode:** GUIDED. **Current gate:** DEF-UI-001 accepted; DEF-QE-001 accepted; DEF-QE-RESOURCE-DEPS accepted; ING-004 accepted; PROC-001 reconciliation v1 approved and NVIDIA API Catalog selected, with prerequisites/readiness still blocked. All 2026-11-29 triage defects resolved. Next eligible action is implementation of `DEF-ING-003-001` (transcript repair - already approved) or PROC-001 live integration (blocked on readiness). No release authorization.
 
 **Decision, 2026-12-05:** Owner approved `PROC-001 CONTRACT RECONCILIATION v1 — <GEMINI | OPENAI | ANTHROPIC | NVIDIA API CATALOG>, SINGLE EVALUATION`, then selected `NVIDIA API CATALOG`. Frozen candidate fields, routes, state machines and non-destructive retries govern the [reconciled plan](slices/PROC-001.md). Official documentation for candidate `nvidia/nemotron-nano-12b-v2-vl` supports transcript-plus-keyframe evaluation but is **English only**; account availability, structured-output support, pricing/rate limits and data retention are unresolved. No live request or implementation occurred. [Transcript repair proposal](slices/DEF-ING-003-001.md) covers the statically confirmed ORM mismatch and unprotected transcription boundary; actual worker failure remains to be reproduced in its approved regression.
 
@@ -13,6 +13,9 @@
 | Slice | Recorded state | Responsible role / next gate |
 |---|---|---|
 | DEF-AUDIO-001 | Accepted 2026-11-29; 34 focused tests passed | Repair complete / included in passing parent regression run |
+| DEF-UI-001 | **Frontend type-check/lint/test repair accepted 2026-12-06**; [acceptance record](engineering/APPROVAL-LOG.md) | Frontend / NFR-010 gate cleared for this defect |
+| DEF-QE-001 | **CI test scripts accepted 2026-12-06**; [acceptance record](engineering/APPROVAL-LOG.md) | QE / NFR-010 gate cleared for this defect |
+| DEF-QE-RESOURCE-DEPS | **POSIX test dependencies declared 2026-12-06**; [acceptance record](engineering/APPROVAL-LOG.md) | QE / NFR-010 gate cleared for this defect |
 | DEF-UI-004 | Card preview prop type repair accepted 2026-11-29; [acceptance record](engineering/APPROVAL-LOG.md) | Frontend / no further action for this repair |
 | DEF-UI-003 | Library list repair accepted 2026-11-29; [acceptance record](engineering/APPROVAL-LOG.md) | Frontend / no further action for this repair |
 | FOUND-001 | Accepted; live PostgreSQL evidence explicitly waived for this slice only | Backend / no new action |
