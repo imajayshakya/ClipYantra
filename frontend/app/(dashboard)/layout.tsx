@@ -4,6 +4,7 @@ import { ReactNode, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { clsx } from 'clsx';
+import { PreviewNotice } from '@/components/preview-notice';
 import {
   LayoutDashboard,
   FolderKanban,
@@ -45,7 +46,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       {/* Sidebar */}
       <aside
         className={clsx(
-          'border-border-default fixed z-50 flex h-full flex-col border-r bg-background-primary transition-all duration-fast lg:relative',
+          'border-border fixed z-50 flex h-full flex-col border-r bg-background-primary transition-all duration-fast lg:relative',
           sidebarCollapsed ? 'w-16' : 'w-64',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
@@ -54,7 +55,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         {/* Sidebar header */}
         <div
           className={clsx(
-            'border-border-default flex h-16 items-center border-b px-4',
+            'border-border flex h-16 items-center border-b px-4',
             sidebarCollapsed && 'justify-center'
           )}
         >
@@ -120,7 +121,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </nav>
 
         {/* Sidebar footer */}
-        <div className={clsx('border-border-default border-t p-4', sidebarCollapsed && 'hidden')}>
+        <div className={clsx('border-border border-t p-4', sidebarCollapsed && 'hidden')}>
           <div className="flex items-center gap-3 rounded-lg px-3 py-2">
             <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-100">
               <User className="h-5 w-5 text-brand-600" aria-hidden="true" />
@@ -136,7 +137,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col lg:ml-0">
         {/* Top header */}
-        <header className="border-border-default bg-background-primary/80 sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 backdrop-blur-sm lg:px-6">
+        <header className="border-border bg-background-primary/80 sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 backdrop-blur-sm lg:px-6">
           <button
             onClick={() => setSidebarOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-100 hover:text-text-primary lg:hidden"

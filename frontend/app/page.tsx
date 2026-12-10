@@ -116,7 +116,7 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-border-default border-t bg-background-primary py-12 dark:border-surface-800 dark:bg-surface-950">
+      <footer className="border-border border-t bg-background-primary py-12 dark:border-surface-800 dark:bg-surface-950">
         <div className="container">
           <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
             <div className="flex items-center gap-2">

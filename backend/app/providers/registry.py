@@ -11,6 +11,7 @@ from app.providers.gemini_multimodal import GeminiMultimodalProvider
 from app.providers.openai_multimodal import OpenAIMultimodalProvider
 from app.providers.azure_openai_multimodal import AzureOpenAIMultimodalProvider
 from app.providers.vertex_ai_multimodal import VertexAIMultimodalProvider
+from app.providers.nvidia_api_catalog import NvidiaApiCatalogProvider, create_nvidia_provider
 from app.core.config import Settings
 
 
@@ -61,6 +62,15 @@ class ProviderRegistry:
             except Exception as e:
                 print(f"Warning: Failed to load Vertex AI provider: {e}")
 
+        # Load NVIDIA API Catalog if API key provided (PROC-001-AI-EVAL)
+        if settings.NVIDIA_API_CATALOG_API_KEY:
+            try:
+                nvidia_provider = create_nvidia_provider(settings)
+                if nvidia_provider:
+                    self._providers["nvidia/nemotron-nano-12b-v2-vl"] = nvidia_provider
+            except Exception as e:
+                print(f"Warning: Failed to load NVIDIA API Catalog provider: {e}")
+
         # Validate default provider exists
         if self._default_provider_id and self._default_provider_id not in self._providers:
             available = list(self._providers.keys())
@@ -69,6 +79,7 @@ class ProviderRegistry:
                 self._default_provider_id = available[0]
             else:
                 print("Warning: No evaluation providers configured!")
+                self._default_provider_id = None
 
     def get(self, provider_id: Optional[str] = None) -> EvaluationProvider:
         """Get provider by ID, falling back to default."""

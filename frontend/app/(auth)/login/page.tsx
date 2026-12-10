@@ -48,7 +48,7 @@ export default function LoginPage() {
 
       // Redirect after short delay
       setTimeout(() => {
-        window.location.href = '/dashboard';
+        window.location.href = '/';
       }, 1000);
     } catch (err) {
       setError('Invalid email or password. Please try again.');
@@ -159,7 +159,7 @@ export default function LoginPage() {
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
-              className="border-border-default h-4 w-4 rounded text-brand-600 focus:ring-2 focus:ring-brand-500"
+              className="border-border h-4 w-4 rounded text-brand-600 focus:ring-2 focus:ring-brand-500"
               {...register('rememberMe')}
             />
             <span className="text-body-sm text-text-secondary">Remember me</span>
@@ -181,7 +181,7 @@ export default function LoginPage() {
       <div className="mt-6">
         <div className="relative">
           <div className="absolute inset-0 flex items-center">
-            <span className="border-border-default w-full border-t" />
+            <span className="border-border w-full border-t" />
           </div>
           <div className="relative flex justify-center text-body-sm">
             <span className="bg-background-primary px-4 text-text-muted">Or continue with</span>

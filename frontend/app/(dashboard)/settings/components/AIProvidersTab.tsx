@@ -18,7 +18,7 @@ const EMPTY_STATE_ICONS: Record<string, LucideIcon> = {
 
 function SkeletonCard() {
   return (
-    <div className="border-border-default animate-pulse rounded-xl border bg-surface-50/50 p-4 dark:bg-surface-900/30">
+    <div className="border-border animate-pulse rounded-xl border bg-surface-50/50 p-4 dark:bg-surface-900/30">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="h-5 w-24 rounded bg-surface-200 dark:bg-surface-700" />
         <div className="h-5 w-20 rounded-full bg-surface-200 dark:bg-surface-700" />
@@ -77,7 +77,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 
 function EmptyState() {
   return (
-    <div className="border-border-default rounded-xl border-2 border-dashed bg-surface-50/50 p-8 text-center dark:bg-surface-900/30">
+    <div className="border-border rounded-xl border-2 border-dashed bg-surface-50/50 p-8 text-center dark:bg-surface-900/30">
       <Brain className="mx-auto h-12 w-12 text-text-muted" aria-hidden="true" />
       <h3 className="mt-4 text-heading-md font-semibold text-text-primary">
         No providers available
@@ -102,7 +102,7 @@ function ProviderLegend() {
   ];
 
   return (
-    <div className="border-border-default rounded-lg border bg-surface-50 p-4 dark:bg-surface-900/30">
+    <div className="border-border rounded-lg border bg-surface-50 p-4 dark:bg-surface-900/30">
       <h4 className="mb-3 text-body-sm font-semibold text-text-primary">Health Status</h4>
       <div className="flex flex-wrap items-center gap-4 text-body-sm">
         {healthItems.map(({ status, label }) => (

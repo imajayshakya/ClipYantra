@@ -13,7 +13,7 @@ module.exports = {
   },
   testMatch: ['<rootDir>/tests/**/*.test.{ts,tsx}', '<rootDir>/tests/**/*.spec.{ts,tsx}'],
   transform: {
-    '^.+\\.(ts|tsx|js|jsx)$': 'babel-jest',
+    '^.+\\.(ts|tsx|js|jsx)$': ['babel-jest', { configFile: './babel.test.config.js' }],
   },
   transformIgnorePatterns: [
     'node_modules/(?!(lucide-react|@radix-ui|clsx|@tanstack|@testing-library)/)'

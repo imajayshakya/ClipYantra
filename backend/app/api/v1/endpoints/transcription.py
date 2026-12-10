@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.api.dependencies import get_current_principal, get_current_workspace_id, get_db_session
 from app.db.job_repository import JobRepository, RetryConflict, RetryTargetNotFound
 from app.db.models import MediaAsset, Transcript, TranscriptSegment
+from app.db.scene_rights import SceneRightsBlocked
 from app.db.session import get_db
 from app.schemas.transcription import (
     TranscribeRequest,
@@ -59,6 +60,11 @@ async def start_transcription(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+    except SceneRightsBlocked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Source rights declaration blocks transcription",
+        )
 
     return TranscriptionJobStatusResponse(
         job_id=job_id,
@@ -77,6 +83,7 @@ async def start_transcription(
 async def get_transcription_status(
     media_asset_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     sessions: sessionmaker[Session] = Depends(get_db_session),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptionStatusResponse:
@@ -215,6 +222,7 @@ async def retry_transcription_endpoint(
 async def list_transcripts(
     media_asset_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> list[TranscriptListResponse]:
     """List all transcripts for a media asset."""
@@ -258,6 +266,7 @@ async def get_transcript(
     media_asset_id: UUID,
     transcript_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptResponse:
     """Get transcript by ID with all segments."""

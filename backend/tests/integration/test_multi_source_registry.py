@@ -318,9 +318,11 @@ class TestRegistryNoProviders:
         settings.OPENAI_API_KEY = None
         settings.AZURE_OPENAI_ENDPOINT = None
         settings.GOOGLE_CLOUD_PROJECT = None
+        settings.NVIDIA_API_CATALOG_API_KEY = None
+        settings.NVIDIA_API_CATALOG_BASE_URL = "https://integrate.api.nvidia.com/v1"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
         
         registry = ProviderRegistry(settings)
         
-        with pytest.raises(ValueError, match="not configured. Available: \[\]"):
+        with pytest.raises(ValueError, match="No provider specified and no default configured"):
             registry.get()

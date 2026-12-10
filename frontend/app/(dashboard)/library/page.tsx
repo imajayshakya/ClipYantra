@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PreviewAction } from '@/components/preview-action';
 import clsx from 'clsx';
 import {
   FolderKanban,
@@ -138,7 +139,7 @@ export default function LibraryPage() {
             </select>
 
             <div
-              className="border-border-default ml-2 flex items-center border-l pl-4"
+              className="border-border ml-2 flex items-center border-l pl-4"
               role="group"
               aria-label="View mode"
             >
@@ -179,7 +180,7 @@ export default function LibraryPage() {
           <div className="overflow-x-auto">
             <table className="w-full" role="table">
               <thead>
-                <tr className="border-border-default border-b bg-surface-50/50">
+                <tr className="border-border border-b bg-surface-50/50">
                   <th className="px-6 py-4 text-left text-body-sm font-medium text-text-secondary">
                     Project
                   </th>

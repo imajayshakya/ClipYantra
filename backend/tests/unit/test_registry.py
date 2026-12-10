@@ -147,6 +147,8 @@ class TestProviderRegistry:
         settings = MagicMock()
         settings.GEMINI_API_KEY = None
         settings.OPENAI_API_KEY = None
+        settings.NVIDIA_API_CATALOG_API_KEY = None
+        settings.NVIDIA_API_CATALOG_BASE_URL = "https://integrate.api.nvidia.com/v1"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
         
         with patch('app.providers.registry.GeminiMultimodalProvider'), \
@@ -154,7 +156,7 @@ class TestProviderRegistry:
             registry = ProviderRegistry(settings)
             assert len(registry.get_provider_ids()) == 0
             
-            with pytest.raises(ValueError, match="Provider 'gemini-4-hydrogen' not configured. Available: \[\]"):
+            with pytest.raises(ValueError, match="No provider specified and no default configured"):
                 registry.get()
 
     def test_default_provider_fallback(self, mock_settings):

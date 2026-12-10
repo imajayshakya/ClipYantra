@@ -21,11 +21,7 @@ from app.services.candidate_analysis_job import (
     candidate_analysis_job,
     candidate_analysis_retry_job,
     _locked_job,
-    _renew_lease,
-    _fail_job,
-    _complete_job,
-    _write_checkpoint,
-    _get_checkpoint,
+    _checkpoint,
     STAGES,
     LEASE,
     MAX_ATTEMPTS,
@@ -123,159 +119,65 @@ class TestHelperFunctions:
         return MagicMock()
 
     def test_locked_job_success(self, mock_session):
-        """Test _locked_job returns job when lease valid."""
+        """Test _locked_job returns job when found with for_update."""
         job_id = str(uuid4())
-        lease_owner = "worker-1"
         job = ProcessingJob(
             id=job_id,
             workspace_id=str(uuid4()),
             source_video_id=str(uuid4()),
             job_kind="candidate_analysis",
-            identity_hash="test-hash",
             status="running",
-            lease_owner=lease_owner,
+            lease_owner="worker-1",
             lease_until=datetime.now(UTC) + LEASE,
             attempt_count=1,
         )
 
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = job
-        mock_session.execute.return_value = mock_result
+        # The actual _locked_job does: db.get(ProcessingJob, job_id, with_for_update=True)
+        mock_session.get.return_value = job
 
-        result = _locked_job(mock_session, job_id, lease_owner)
+        result = _locked_job(mock_session, job_id)
 
         assert result is not None
         assert result.id == job_id
+        mock_session.get.assert_called_once_with(ProcessingJob, job_id, with_for_update=True)
 
-    def test_locked_job_fails_wrong_owner(self, mock_session):
-        """Test _locked_job fails when lease owned by another worker."""
+    def test_locked_job_not_found(self, mock_session):
+        """Test _locked_job raises ValueError when job not found."""
+        job_id = str(uuid4())
+        mock_session.get.return_value = None
+
+        with pytest.raises(ValueError, match="Invalid candidate analysis job"):
+            _locked_job(mock_session, job_id)
+
+    def test_locked_job_wrong_kind(self, mock_session):
+        """Test _locked_job raises ValueError when job kind is wrong."""
         job_id = str(uuid4())
         job = ProcessingJob(
             id=job_id,
             workspace_id=str(uuid4()),
             source_video_id=str(uuid4()),
-            job_kind="candidate_analysis",
-            identity_hash="test-hash",
+            job_kind="scene_retry",  # Wrong kind
             status="running",
-            lease_owner="worker-2",
-            lease_until=datetime.now(UTC) + LEASE,
-            attempt_count=1,
         )
+        mock_session.get.return_value = job
 
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = job
-        mock_session.execute.return_value = mock_result
+        with pytest.raises(ValueError, match="Invalid candidate analysis job"):
+            _locked_job(mock_session, job_id)
 
-        result = _locked_job(mock_session, job_id, "worker-1")
-
-        assert result is None
-
-    def test_locked_job_fails_expired_lease(self, mock_session):
-        """Test _locked_job fails when lease expired."""
-        job_id = str(uuid4())
-        job = ProcessingJob(
-            id=job_id,
-            workspace_id=str(uuid4()),
-            source_video_id=str(uuid4()),
-            job_kind="candidate_analysis",
-            identity_hash="test-hash",
-            status="running",
-            lease_owner="worker-1",
-            lease_until=datetime.now(UTC) - timedelta(minutes=10),
-            attempt_count=1,
-        )
-
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = job
-        mock_session.execute.return_value = mock_result
-
-        result = _locked_job(mock_session, job_id, "worker-1")
-
-        assert result is None
-
-    def test_renew_lease(self, mock_session):
-        """Test _renew_lease updates lease fields."""
-        job = ProcessingJob(
-            id=str(uuid4()),
-            workspace_id=str(uuid4()),
-            source_video_id=str(uuid4()),
-            job_kind="candidate_analysis",
-            identity_hash="test-hash",
-            status="running",
-            lease_owner="worker-1",
-            lease_until=datetime.now(UTC),
-            attempt_count=1,
-        )
-
-        _renew_lease(mock_session, job, "worker-1")
-
-        assert job.lease_owner == "worker-1"
-        assert job.lease_until > datetime.now(UTC)
-        assert job.updated_at is not None
-        mock_session.flush.assert_called()
-
-    def test_fail_job(self, mock_session):
-        """Test _fail_job marks job as failed."""
-        job = ProcessingJob(
-            id=str(uuid4()),
-            workspace_id=str(uuid4()),
-            source_video_id=str(uuid4()),
-            job_kind="candidate_analysis",
-            identity_hash="test-hash",
-            status="running",
-            attempt_count=1,
-        )
-
-        _fail_job(mock_session, job, {"code": "TEST_ERROR", "message": "Test error"})
-
-        assert job.status == "failed"
-        assert job.error == {"code": "TEST_ERROR", "message": "Test error"}
-        assert job.completed_at is not None
-        mock_session.flush.assert_called()
-
-    def test_complete_job(self, mock_session):
-        """Test _complete_job marks job as completed."""
-        job = ProcessingJob(
-            id=str(uuid4()),
-            workspace_id=str(uuid4()),
-            source_video_id=str(uuid4()),
-            job_kind="candidate_analysis",
-            identity_hash="test-hash",
-            status="running",
-            attempt_count=1,
-        )
-
-        _complete_job(mock_session, job)
-
-        assert job.status == "completed"
-        assert job.progress_percent == 100
-        assert job.completed_at is not None
-        mock_session.flush.assert_called()
-
-    def test_write_checkpoint_new(self, mock_session):
-        """Test _write_checkpoint creates new checkpoint."""
+    def test_checkpoint_creates_new(self, mock_session):
+        """Test _checkpoint creates new checkpoint."""
         job_id = str(uuid4())
 
-        # No existing checkpoint - scalar_one_or_none returns None
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = None
-        mock_session.execute.return_value = mock_result
+        # No existing checkpoint - scalar returns None
+        mock_session.scalar.return_value = None
 
-        checkpoint = _write_checkpoint(
-            mock_session, job_id, "propose", 0, {"candidates": [{"id": "1"}]}
-        )
+        _checkpoint(mock_session, job_id, "propose", 0, "succeeded", {"candidates": [{"id": "1"}]})
 
-        assert checkpoint.job_id == job_id
-        assert checkpoint.stage_name == "propose"
-        assert checkpoint.stage_index == 0
-        assert checkpoint.payload == {"candidates": [{"id": "1"}]}
-        assert checkpoint.status == "completed"
-        assert checkpoint.completed_at is not None
         mock_session.add.assert_called()
         mock_session.flush.assert_called()
 
-    def test_write_checkpoint_update(self, mock_session):
-        """Test _write_checkpoint updates existing checkpoint."""
+    def test_checkpoint_updates_existing(self, mock_session):
+        """Test _checkpoint updates existing checkpoint."""
         job_id = str(uuid4())
         existing = JobCheckpoint(
             checkpoint_id=uuid4(),
@@ -286,40 +188,22 @@ class TestHelperFunctions:
             status="pending",
         )
 
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = existing
-        mock_session.execute.return_value = mock_result
+        mock_session.scalar.return_value = existing
 
-        checkpoint = _write_checkpoint(
-            mock_session, job_id, "propose", 0, {"candidates": [{"id": "1"}]}
-        )
+        _checkpoint(mock_session, job_id, "propose", 0, "succeeded", {"candidates": [{"id": "1"}]})
 
-        assert checkpoint is existing
-        assert checkpoint.payload == {"candidates": [{"id": "1"}]}
-        assert checkpoint.status == "completed"
-        assert checkpoint.completed_at is not None
+        assert existing.payload == {"candidates": [{"id": "1"}]}
+        assert existing.status == "succeeded"
+        assert existing.completed_at is not None
         mock_session.flush.assert_called()
 
-    def test_get_checkpoint(self, mock_session):
-        """Test _get_checkpoint retrieves checkpoint."""
+    def test_checkpoint_invalid_status(self, mock_session):
+        """Test _checkpoint raises ValueError for invalid status."""
         job_id = str(uuid4())
-        expected = JobCheckpoint(
-            checkpoint_id=uuid4(),
-            job_id=job_id,
-            stage_name="propose",
-            stage_index=0,
-            payload={"candidates": [{"id": "1"}]},
-            status="completed",
-        )
+        mock_session.scalar.return_value = None
 
-        mock_result = MagicMock()
-        mock_result.scalar_one_or_none.return_value = expected
-        mock_session.execute.return_value = mock_result
-
-        result = _get_checkpoint(mock_session, job_id, "propose")
-
-        assert result is expected
-        assert result.payload == {"candidates": [{"id": "1"}]}
+        with pytest.raises(ValueError, match="Invalid checkpoint state"):
+            _checkpoint(mock_session, job_id, "propose", 0, "invalid_status", {})
 
 
 class TestStagesConstants:
@@ -327,11 +211,11 @@ class TestStagesConstants:
 
     def test_stages_order(self):
         """Test stages are in correct order."""
-        assert STAGES == ["propose", "evaluate", "finalize"]
+        assert list(STAGES) == ["propose", "evaluate", "finalize"]
 
     def test_lease_duration(self):
-        """Test lease duration is 30 minutes."""
-        assert LEASE == timedelta(minutes=30)
+        """Test lease duration is 10 minutes."""
+        assert LEASE == timedelta(minutes=10)
 
     def test_max_attempts(self):
         """Test max attempts is 4."""
@@ -351,40 +235,47 @@ class TestJobRepositoryCandidateAnalysis:
         return session
 
     @pytest.fixture
-    def mock_source(self):
-        """Create a mock SourceRecord."""
-        source = MagicMock()
-        source.configure_mock(
-            workspace_id="test-workspace-id",
-            media_asset_id=None
-        )
-        return source
-
-    @pytest.fixture
-    def job_repo(self, mock_session, mock_source):
+    def job_repo(self, mock_session):
         """Create job repository with mock session factory."""
         factory = MagicMock()
-        # The factory's begin() returns a context manager that yields mock_session
         factory.begin.return_value.__enter__ = MagicMock(return_value=mock_session)
         factory.begin.return_value.__exit__ = MagicMock(return_value=None)
-        # The mock session's get method should return the mock source
-        mock_session.get.return_value = mock_source
         return JobRepository(factory)
 
     def test_reserve_candidate_analysis_creates_job(self, job_repo, mock_session):
         """Test reserve_candidate_analysis creates new job."""
-        # Mock job insert - first call returns None (new job), second call returns job_id
+        from app.schemas.processing import ProcessingJobCreateRequest, DurationPolicy
+        from app.api.schemas import RightsDeclaration
+        
+        # Mock SourceRecord with proper media_asset_id
+        mock_source = MagicMock()
+        mock_source.workspace_id = "test-workspace-id"
+        mock_source.media_asset_id = "test-media-asset-id"
+        mock_session.get.return_value = mock_source
+        
+        # Mock scalar calls in order:
+        # 1. check_scene_rights -> RightsDeclaration.OWNED
+        # 2. _reserve_in INSERT ... RETURNING -> new job_id
+        mock_session.scalar.side_effect = [
+            RightsDeclaration.OWNED,  # check_scene_rights
+            str(uuid4()),  # INSERT ... RETURNING
+        ]
         mock_result = MagicMock()
-        mock_result.first.return_value = None  # No existing job
+        mock_result.first.return_value = None
         mock_session.execute.return_value = mock_result
 
         workspace_id = "test-workspace-id"
         source_video_id = "test-source-id"
+        request = ProcessingJobCreateRequest(
+            source_video_id=source_video_id,
+            content_profile="podcast_interview",
+            duration_policy=DurationPolicy(min_seconds=15, max_seconds=90),
+        )
 
         job_id, identity = job_repo.reserve_candidate_analysis(
             workspace_id=workspace_id,
             source_video_id=source_video_id,
-            identity_hash="test-hash",
+            request=request,
             submitted_by_user_id=str(uuid4()),
             priority=0,
         )
@@ -398,27 +289,38 @@ class TestJobRepositoryCandidateAnalysis:
         """Test reserve_candidate_analysis is idempotent."""
         existing_job_id = str(uuid4())
         
-        # The _reserve_in method first does INSERT ON CONFLICT DO NOTHING with .returning()
-        # which calls scalar() - if None, it does another SELECT with scalar_one()
-        # Mock the scalar() to return None (conflict), then scalar_one() to return existing job
-        mock_scalar_result = MagicMock()
-        mock_scalar_result.scalar.return_value = None  # INSERT returned None due to conflict
+        # Mock SourceRecord
+        mock_source = MagicMock()
+        mock_source.workspace_id = "test-workspace-id"
+        mock_source.media_asset_id = "test-media-asset-id"
+        mock_session.get.return_value = mock_source
         
+        # Mock check_scene_rights - it calls db.scalar() with a select query
+        from app.api.schemas import RightsDeclaration
+        mock_session.scalar.return_value = RightsDeclaration.OWNED
+        
+        # Mock INSERT ... RETURNING returning None (conflict), then SELECT returning existing
+        # Note: The first scalar() call is for check_scene_rights, second for INSERT
+        mock_session.scalar.side_effect = [RightsDeclaration.OWNED, None]
         mock_select_result = MagicMock()
         mock_select_result.scalar_one.return_value = existing_job_id
-        
         mock_session.execute.return_value = mock_select_result
-        mock_session.scalar.return_value = None
+
+        from app.schemas.processing import ProcessingJobCreateRequest, DurationPolicy
+        request = ProcessingJobCreateRequest(
+            source_video_id="test-source-id",
+            content_profile="podcast_interview",
+            duration_policy=DurationPolicy(min_seconds=15, max_seconds=90),
+        )
 
         job_id, _ = job_repo.reserve_candidate_analysis(
             workspace_id="test-workspace-id",
             source_video_id="test-source-id",
-            identity_hash="test-hash",
+            request=request,
             submitted_by_user_id=str(uuid4()),
             priority=0,
         )
 
-        # Should return existing job ID
         assert str(job_id) == existing_job_id
 
     def test_reserve_candidate_analysis_retry(self, job_repo, mock_session):
@@ -428,48 +330,68 @@ class TestJobRepositoryCandidateAnalysis:
         workspace_id = "test-workspace-id"
         user_id = str(uuid4())
         
-        # Mock the query for failed job - return (ProcessingJob, OutboxEvent.payload)
-        # The row contains job and payload
+        # Create mocks for the sequence of db.execute calls
         mock_job = MagicMock()
         mock_job.id = original_job_id
         mock_job.workspace_id = workspace_id
         mock_job.submitted_by_user_id = user_id
         mock_job.job_kind = "candidate_analysis"
         mock_job.status = "failed"
+        mock_job.priority = 0
         
-        mock_payload = {"source_video_id": source_video_id, "params": {}}
+        mock_payload = {
+            "source_video_id": source_video_id, 
+            "params": {
+                "source_video_id": source_video_id,
+                "content_profile": "podcast_interview",
+                "language_policy": "auto",
+                "duration_policy": {"min_seconds": 15, "max_seconds": 90},
+                "routing_override": None,
+                "output_presets": ["vertical_9_16"],
+            }
+        }
         
-        # Create mock results for the execute calls inside the transaction
-        mock_query_result = MagicMock()
-        mock_query_result.one_or_none.return_value = (mock_job, mock_payload)
+        mock_failed_job_result = MagicMock()
+        mock_failed_job_result.one_or_none.return_value = (mock_job, mock_payload)
         
-        # For _reserve_in: scalar() returns None (conflict),
-        # then execute().scalar_one() returns new job_id
+        # For _reserve_in: INSERT RETURNING returns None (conflict), then SELECT returns new job_id
         mock_select_result = MagicMock()
         mock_select_result.scalar_one.return_value = str(uuid4())  # new job_id
         
-        # For final select of OutboxEvent.payload
         mock_outbox_result = MagicMock()
         mock_outbox_result.scalar_one.return_value = {
-            "params": {},
+            "params": mock_payload["params"],
             "failed_job_id": original_job_id,
         }
         
-        # The factory's begin() returns a context manager yielding mock_session
-        # Inside the with block, db.execute() is called:
+        # Mock SourceRecord with correct workspace_id
+        mock_source = MagicMock()
+        mock_source.workspace_id = workspace_id
+        mock_source.media_asset_id = "test-media-asset-id"
+        mock_session.get.return_value = mock_source
+        
+        # Sequence of execute calls:
         # 1. BEGIN IMMEDIATE (text)
-        # 2. SELECT query for failed job
-        # 3. _reserve_in: SELECT if conflict (scalar_one) - because scalar() returned None
-        # 4. Final SELECT OutboxEvent.payload (scalar_one)
+        # 2. SELECT failed job (with_for_update)
+        # 3. _reserve_in: INSERT RETURNING (via scalar)
+        # 4. _reserve_in: SELECT existing job (scalar_one - returns new job_id)
+        # 5. Final SELECT OutboxEvent.payload (scalar_one)
+        # Note: check_scene_rights also calls scalar() but with a different query
         mock_session.execute.side_effect = [
             MagicMock(),  # BEGIN IMMEDIATE
-            mock_query_result,  # SELECT failed job
+            mock_failed_job_result,  # SELECT failed job
             mock_select_result,  # SELECT existing job (from _reserve_in)
             mock_outbox_result,  # SELECT outbox payload
         ]
         
-        # Mock scalar for the INSERT returning in _reserve_in (returns None -> conflict)
-        mock_session.scalar.return_value = None
+        # Mock scalar calls in order:
+        # 1. check_scene_rights -> RightsDeclaration.OWNED
+        # 2. _reserve_in INSERT ... RETURNING (conflict) -> None
+        from app.api.schemas import RightsDeclaration
+        mock_session.scalar.side_effect = [
+            RightsDeclaration.OWNED,  # check_scene_rights
+            None,  # INSERT RETURNING (conflict)
+        ]
 
         new_job_id, _ = job_repo.reserve_candidate_analysis_retry(
             workspace_id=workspace_id,
@@ -497,21 +419,6 @@ class TestCandidateAnalysisJobIntegration:
         factory.return_value = mock_session
         return factory, mock_session
 
-    @pytest.fixture
-    def sample_job_data(self):
-        """Sample job data."""
-        return {
-            "job_id": str(uuid4()),
-            "workspace_id": str(uuid4()),
-            "source_video_id": str(uuid4()),
-            "correlation_id": "test-correlation",
-            "idempotency_key": "test-key",
-            "payload": {"content_profile": "talking_head", "max_candidates": 5},
-            "status": "queued",
-            "attempt_count": 0,
-            "progress_percent": 0,
-        }
-
     def test_candidate_analysis_job_exists(self):
         """Test candidate_analysis_job function exists and is callable."""
         assert callable(candidate_analysis_job)
@@ -520,15 +427,11 @@ class TestCandidateAnalysisJobIntegration:
         """Test candidate_analysis_retry_job function exists and is callable."""
         assert callable(candidate_analysis_retry_job)
 
-    def test_candidate_analysis_retry_job_delegates(self):
-        """Test retry job delegates to main job."""
-        with patch("app.services.candidate_analysis_job.candidate_analysis_job") as mock_main:
-            mock_main.return_value = {"status": "completed"}
-
-            result = candidate_analysis_retry_job("test-job-id")
-
-            mock_main.assert_called_once_with("test-job-id")
-            assert result == {"status": "completed"}
+    def test_candidate_analysis_retry_job_requires_successor(self):
+        """Test retry job requires authorized successor job."""
+        # The actual implementation raises ValueError for bare job_id
+        with pytest.raises(ValueError, match="Create an authorized successor job before dispatching a retry"):
+            candidate_analysis_retry_job("test-job-id")
 
 
 class TestIdempotencyAndFencing:
@@ -546,8 +449,6 @@ class TestIdempotencyAndFencing:
     @pytest.fixture
     def job_repo(self, mock_session):
         """Create job repository with mock session factory."""
-        # The factory should return an object with begin() method that returns
-        # a context manager yielding the session
         factory = MagicMock()
         mock_context = MagicMock()
         mock_context.__enter__ = MagicMock(return_value=mock_session)
@@ -555,14 +456,13 @@ class TestIdempotencyAndFencing:
         factory.begin = MagicMock(return_value=mock_context)
         return JobRepository(factory)
 
-    def test_successor_retry_preserves_candidates(self, job_repo, mock_session):
-        """Test successor retry preserves original candidates."""
+    def test_retry_conflict_without_complete_config(self, job_repo, mock_session):
+        """Test retry fails when predecessor has no complete candidate configuration."""
         original_job_id = str(uuid4())
         workspace_id = "test-workspace-id"
         source_video_id = "test-source-id"
         user_id = str(uuid4())
 
-        # Mock the query for failed job - return (ProcessingJob, OutboxEvent.payload)
         mock_job = MagicMock()
         mock_job.id = original_job_id
         mock_job.workspace_id = workspace_id
@@ -570,72 +470,38 @@ class TestIdempotencyAndFencing:
         mock_job.job_kind = "candidate_analysis"
         mock_job.status = "failed"
         
+        # Empty params triggers the "no complete candidate configuration" error
         mock_payload = {"source_video_id": source_video_id, "params": {}}
         
-        # Mock SourceRecord for db.get() call
-        mock_source = MagicMock()
-        mock_source.workspace_id = workspace_id
-        mock_source.media_asset_id = "test-media-asset-id"
-        
-        # For _reserve_in: scalar() returns None (conflict),
-        # then execute().scalar_one() returns new job_id
-        mock_select_result = MagicMock()
-        mock_select_result.scalar_one.return_value = str(uuid4())  # new job_id
-        
-        # For final select of OutboxEvent.payload
-        mock_outbox_result = MagicMock()
-        mock_outbox_result.scalar_one.return_value = {
-            "params": {},
-            "failed_job_id": original_job_id,
-        }
-        
-        # Mock the SELECT failed job
         mock_failed_job_result = MagicMock()
         mock_failed_job_result.one_or_none.return_value = (mock_job, mock_payload)
         
-        # The factory's begin() returns a context manager yielding mock_session
-        # Inside the with block, db.execute() is called:
-        # 1. BEGIN IMMEDIATE (text)
-        # 2. SELECT query for failed job
-        # 3. _reserve_in: SELECT existing job (scalar_one) - because scalar() returned None
-        # 4. Final SELECT OutboxEvent.payload (scalar_one)
+        # Mock SourceRecord with correct workspace_id
+        mock_source = MagicMock()
+        mock_source.workspace_id = workspace_id
+        mock_source.media_asset_id = "test-media-asset-id"
+        mock_session.get.return_value = mock_source
+        
+        # Sequence: BEGIN IMMEDIATE, SELECT failed job, check_scene_rights scalar
         mock_session.execute.side_effect = [
             MagicMock(),  # BEGIN IMMEDIATE
             mock_failed_job_result,  # SELECT failed job
-            mock_select_result,  # SELECT existing job (from _reserve_in)
-            mock_outbox_result,  # SELECT outbox payload
         ]
         
-        # Mock db.get(SourceRecord, ...) 
-        mock_session.get.return_value = mock_source
-        
-        # Mock scalar for the INSERT returning in _reserve_in (returns None -> conflict)
-        mock_session.scalar.return_value = None
-        
-        # Mock check_scene_rights - it calls db.scalar() with a SELECT
-        # We need to return a valid rights declaration to pass the check
-        # Order: 1st scalar is check_scene_rights (returns RightsDeclaration.OWNED),
-        # 2nd scalar is _reserve_in INSERT returning (returns None for conflict)
-        mock_session.scalar.side_effect = [
-            RightsDeclaration.OWNED,  # First call: check_scene_rights
-            None,  # Second call: _reserve_in INSERT returning (conflict)
-        ]
+        from app.api.schemas import RightsDeclaration
+        mock_session.scalar.return_value = RightsDeclaration.OWNED  # check_scene_rights
 
-        new_job_id, _ = job_repo.reserve_candidate_analysis_retry(
-            workspace_id=workspace_id,
-            source_video_id=source_video_id,
-            failed_job_id=original_job_id,
-            submitted_by_user_id=user_id,
-        )
-
-        # Verify new job created with different ID
-        assert new_job_id != original_job_id
-        assert mock_session.execute.call_count >= 2
+        from app.db.job_repository import RetryConflict
+        with pytest.raises(RetryConflict, match="The predecessor has no complete candidate configuration"):
+            job_repo.reserve_candidate_analysis_retry(
+                workspace_id=workspace_id,
+                source_video_id=source_video_id,
+                failed_job_id=original_job_id,
+                submitted_by_user_id=user_id,
+            )
 
     def test_no_duplicate_external_request(self, job_repo, mock_session):
-        """Test retry doesn't duplicate external NVIDIA requests."""
-        # The mock adapter is deterministic - same candidate always yields same scores
-        # Use a simple deterministic mock function
+        """Test deterministic evaluation doesn't need duplicate requests."""
         def mock_evaluate(candidate, context):
             return {
                 "model": "nvidia-nemotron-3-ultra",

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch, MagicMock
 from uuid import uuid4
 
 import pytest
@@ -34,6 +35,26 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
+
+
+@pytest.fixture
+def no_eval_provider(monkeypatch: pytest.MonkeyPatch):
+    """Fixture to ensure no evaluation providers are configured."""
+    from unittest.mock import MagicMock
+    from app.core.config import Settings
+    
+    # Create a mock settings object with all API keys set to None
+    settings = MagicMock(spec=Settings)
+    settings.GEMINI_API_KEY = None
+    settings.OPENAI_API_KEY = None
+    settings.AZURE_OPENAI_ENDPOINT = None
+    settings.GOOGLE_CLOUD_PROJECT = None
+    settings.NVIDIA_API_CATALOG_API_KEY = None
+    settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+    
+    # Patch get_settings to return our no-provider settings
+    with patch('app.core.config.get_settings', return_value=settings):
+        yield
 
 
 @pytest.fixture
@@ -142,7 +163,7 @@ def dispatch_id(sessions: sessionmaker[Session], job_id: str) -> str:
 
 
 def test_real_worker_persists_null_scored_candidates_and_replays(
-    sessions: sessionmaker[Session], reserved: tuple[str, str, str, str]
+    sessions: sessionmaker[Session], reserved: tuple[str, str, str, str], no_eval_provider
 ) -> None:
     _, _, source_id, job_id = reserved
     event_id = dispatch_id(sessions, job_id)

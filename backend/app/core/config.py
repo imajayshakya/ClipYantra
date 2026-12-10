@@ -148,6 +148,13 @@ class Settings(BaseSettings):
     openai_model_id: str = "gpt-4o-mini"
     default_eval_provider: str = "gemini-4-hydrogen"
 
+    # NVIDIA API Catalog (PROC-001-AI-EVAL) - distinct from NVIDIA_NIM_* (transcription)
+    nvidia_api_catalog_api_key: str | None = None
+    nvidia_api_catalog_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_api_catalog_model_id: str = "nvidia/nemotron-nano-12b-v2-vl"
+    nvidia_api_catalog_timeout_seconds: int = 60
+    nvidia_api_catalog_max_retries: int = 3
+
     # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
     # Azure OpenAI
     azure_openai_endpoint: str | None = None
@@ -525,6 +532,27 @@ class Settings(BaseSettings):
     @property
     def DEFAULT_EVAL_PROVIDER(self) -> str:
         return self.default_eval_provider
+
+    # NVIDIA API Catalog (PROC-001-AI-EVAL)
+    @property
+    def NVIDIA_API_CATALOG_API_KEY(self) -> str | None:
+        return self.nvidia_api_catalog_api_key
+
+    @property
+    def NVIDIA_API_CATALOG_BASE_URL(self) -> str:
+        return self.nvidia_api_catalog_base_url
+
+    @property
+    def NVIDIA_API_CATALOG_MODEL_ID(self) -> str:
+        return self.nvidia_api_catalog_model_id
+
+    @property
+    def NVIDIA_API_CATALOG_TIMEOUT_SECONDS(self) -> int:
+        return self.nvidia_api_catalog_timeout_seconds
+
+    @property
+    def NVIDIA_API_CATALOG_MAX_RETRIES(self) -> int:
+        return self.nvidia_api_catalog_max_retries
 
     # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
     @property
