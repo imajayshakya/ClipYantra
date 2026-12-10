@@ -54,7 +54,7 @@ export default function SettingsPage() {
       <div className="card overflow-hidden">
         <div className="flex flex-col lg:flex-row">
           {/* Sidebar navigation */}
-          <aside className="border-border-default border-r bg-surface-50/50 lg:w-56 dark:border-surface-800 dark:bg-surface-900/50">
+          <aside className="border-border border-r bg-surface-50/50 lg:w-56 dark:border-surface-800 dark:bg-surface-900/50">
             <nav className="space-y-1 p-4" aria-label="Settings sections">
               {tabs.map((tab) => (
                 <button
@@ -86,7 +86,7 @@ export default function SettingsPage() {
             {activeTab === 'danger' && <DangerZoneTab />}
 
             {/* Save button for all tabs */}
-            <div className="border-border-default mt-8 flex justify-end border-t pt-6">
+            <div className="border-border mt-8 flex justify-end border-t pt-6">
               <button onClick={handleSave} disabled={isSaving} className="btn-primary">
                 {isSaving ? (
                   <>
@@ -317,7 +317,7 @@ function SecurityTab() {
             {sessions.map((session) => (
               <div
                 key={session.id}
-                className="border-border-default flex items-center justify-between rounded-lg border bg-background-primary p-3"
+                className="border-border flex items-center justify-between rounded-lg border bg-background-primary p-3"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 dark:bg-brand-900/50">
@@ -375,7 +375,7 @@ function AppearanceTab() {
                 'rounded-xl border-2 p-4 text-left transition-all',
                 theme.id === 'system'
                   ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                  : 'border-border-default hover:border-brand-300 dark:hover:border-surface-600'
+                  : 'border-border hover:border-brand-300 dark:hover:border-surface-600'
               )}
             >
               <span className="mb-2 block text-3xl" role="img" aria-label={theme.icon}>
@@ -401,7 +401,7 @@ function AppearanceTab() {
               <div
                 className={clsx(
                   'rounded-xl border-2 p-4 text-center transition-all',
-                  'border-border-default peer-checked:border-brand-500 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-900/20'
+                  'border-border peer-checked:border-brand-500 peer-checked:bg-brand-50 dark:peer-checked:bg-brand-900/20'
                 )}
               >
                 <span className="font-medium text-text-primary">{density}</span>

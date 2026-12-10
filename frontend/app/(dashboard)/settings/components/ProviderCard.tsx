@@ -45,7 +45,7 @@ export function ProviderCard({
         'relative rounded-xl border p-4 transition-all',
         isSelected
           ? 'border-brand-500 bg-brand-50/50 shadow-lg dark:bg-brand-900/20'
-          : 'border-border-default bg-surface-50/50 hover:border-brand-300/50 dark:bg-surface-900/30 dark:hover:border-brand-700/50',
+          : 'border-border bg-surface-50/50 hover:border-brand-300/50 dark:bg-surface-900/30 dark:hover:border-brand-700/50',
         !canSelect && 'cursor-not-allowed opacity-60'
       )}
       role="radio"

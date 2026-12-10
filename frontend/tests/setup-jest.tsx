@@ -110,6 +110,7 @@ jest.mock('lucide-react', () => {
     'AlertCircle',
     'AlertTriangle',
     'HelpCircle',
+    'Info',
     'Loader',
     'Loader2',
     'Play',

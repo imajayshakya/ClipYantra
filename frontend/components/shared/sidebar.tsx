@@ -8,10 +8,10 @@ import { IconButton } from '@/components/ui';
 import { useProjectStore } from '@/store';
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: 'layout-dashboard' },
-  { name: 'Library', href: '/dashboard/library', icon: 'library' },
-  { name: 'Editor', href: '/dashboard/editor', icon: 'clapperboard' },
-  { name: 'Settings', href: '/dashboard/settings', icon: 'settings' },
+  { name: 'Dashboard', href: '/', icon: 'layout-dashboard' },
+  { name: 'Library', href: '/library', icon: 'library' },
+  { name: 'Editor', href: '/editor', icon: 'clapperboard' },
+  { name: 'Settings', href: '/settings', icon: 'settings' },
 ];
 
 const icons: Record<string, React.ReactNode> = {

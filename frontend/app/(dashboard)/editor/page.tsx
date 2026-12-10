@@ -2,6 +2,8 @@
 
 import { Plus, Video, ArrowLeft } from '@/components/ui/icons';
 import Link from 'next/link';
+import { PreviewAction } from '@/components/preview-action';
+import { PreviewNotice } from '@/components/preview-notice';
 
 export default function EditorIndexPage() {
   return (

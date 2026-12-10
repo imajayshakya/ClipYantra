@@ -160,7 +160,7 @@
 
 @layer base {
   * {
-    @apply border-border-default;
+    @apply border-border;
   }
 
   html {
@@ -247,7 +247,7 @@
   }
 
   .btn-outline {
-    @apply btn border-border-default border bg-transparent hover:bg-surface-100 active:bg-surface-200;
+    @apply btn border-border border bg-transparent hover:bg-surface-100 active:bg-surface-200;
   }
 
   .btn-sm {
@@ -264,7 +264,7 @@
 
   /* Input base */
   .input {
-    @apply border-border-default w-full rounded-lg border bg-background-primary px-4 py-2.5 text-body-md text-text-primary transition-all duration-fast placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-surface-100 disabled:text-text-muted;
+    @apply border-border w-full rounded-lg border bg-background-primary px-4 py-2.5 text-body-md text-text-primary transition-all duration-fast placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-surface-100 disabled:text-text-muted;
   }
 
   .input-error {
@@ -278,11 +278,11 @@
 
   /* Card */
   .card {
-    @apply border-border-default rounded-xl border bg-background-primary shadow-sm transition-shadow duration-fast hover:shadow-md;
+    @apply border-border rounded-xl border bg-background-primary shadow-sm transition-shadow duration-fast hover:shadow-md;
   }
 
   .card-header {
-    @apply border-border-default border-b px-6 py-4;
+    @apply border-border border-b px-6 py-4;
   }
 
   .card-content {
@@ -290,7 +290,7 @@
   }
 
   .card-footer {
-    @apply border-border-default rounded-b-xl border-t bg-surface-50/50 px-6 py-4;
+    @apply border-border rounded-b-xl border-t bg-surface-50/50 px-6 py-4;
   }
 
   /* Badge */
@@ -325,11 +325,11 @@
 
   /* Divider */
   .divider {
-    @apply bg-border-default h-px;
+    @apply bg-border h-px;
   }
 
   .divider-vertical {
-    @apply bg-border-default h-full w-px;
+    @apply bg-border h-full w-px;
   }
 
   /* Tooltip */
