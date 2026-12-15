@@ -57,7 +57,7 @@ class WorkspaceMember(Base):
     __tablename__ = "workspace_members"
     __table_args__ = (
         UniqueConstraint("workspace_id", "user_id", name="uq_workspace_member"),
-        sa.CheckConstraint("role = 'owner'", name="ck_workspace_member_owner"),
+        sa.CheckConstraint("role IN ('owner', 'member')", name="ck_workspace_member_role"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
@@ -589,3 +589,241 @@ class JobCheckpoint(Base):
         default=utc_now,
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# =========================================================================
+# AI-STORY-STUDIO-FOUNDATION-v1: Story Studio Models
+# =========================================================================
+
+
+class Story(Base):
+    __tablename__ = "stories"
+    __table_args__ = (
+        Index("ix_stories_workspace", "workspace_id"),
+        Index("ix_stories_owner", "owner_user_id"),
+        Index("ix_stories_status", "status"),
+        Index("ix_stories_template", "template_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    owner_user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    template_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("story_templates.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    logline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    synopsis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    genre: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    target_audience: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    target_length_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="draft")
+    story_metadata: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    exported_spec: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    exported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    template: Mapped["StoryTemplate | None"] = relationship(
+        foreign_keys=[template_id],
+    )
+    beats: Mapped[list["StoryBeat"]] = relationship(
+        back_populates="story",
+        cascade="all, delete-orphan",
+        order_by="StoryBeat.position",
+    )
+    characters: Mapped[list["StoryCharacter"]] = relationship(
+        back_populates="story",
+        cascade="all, delete-orphan",
+    )
+    generations: Mapped[list["StoryGeneration"]] = relationship(
+        back_populates="story",
+        cascade="all, delete-orphan",
+    )
+
+
+class StoryTemplate(Base):
+    __tablename__ = "story_templates"
+    __table_args__ = (
+        Index("ix_story_templates_workspace", "workspace_id"),
+        Index("ix_story_templates_category", "category"),
+        Index("ix_story_templates_public", "is_public"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    structure: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    default_characters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    default_beats: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    is_public: Mapped[bool] = mapped_column(default=False, nullable=False)
+    is_system: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    stories: Mapped[list["Story"]] = relationship(back_populates="template")
+
+
+class StoryCharacter(Base):
+    __tablename__ = "story_characters"
+    __table_args__ = (
+        Index("ix_story_characters_story", "story_id"),
+        Index("ix_story_characters_workspace", "workspace_id"),
+        Index("ix_story_characters_role", "role"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    story_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    role: Mapped[str] = mapped_column(String(100), nullable=False, default="supporting")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    traits: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    voice_reference_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    visual_reference_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    workspace: Mapped["Workspace"] = relationship()
+    story: Mapped["Story | None"] = relationship(back_populates="characters")
+
+
+class StoryBeat(Base):
+    __tablename__ = "story_beats"
+    __table_args__ = (
+        Index("ix_story_beats_story", "story_id"),
+        Index("ix_story_beats_position", "story_id", "position"),
+        Index("ix_story_beats_type", "beat_type"),
+        Index("ix_story_beats_candidate", "candidate_id"),
+        UniqueConstraint("story_id", "position", name="uq_story_beats_story_position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    story_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    beat_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    characters: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    time_of_day: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    duration_estimate_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    candidate_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("media_assets.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    metadata: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    story: Mapped["Story"] = relationship(back_populates="beats")
+    candidate: Mapped["MediaAsset | None"] = relationship()
+
+
+class StoryGeneration(Base):
+    __tablename__ = "story_generations"
+    __table_args__ = (
+        Index("ix_story_generations_story", "story_id"),
+        Index("ix_story_generations_status", "status"),
+        Index("ix_story_generations_job", "job_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    story_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("stories.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    job_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("processing_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    generation_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parsed_output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    tokens_input: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tokens_output: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_estimate_usd: Mapped[float | None] = mapped_column(Numeric(10, 6), nullable=True)
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    story: Mapped["Story"] = relationship(back_populates="generations")

@@ -8,6 +8,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'icon';
   loading?: boolean;
   fullWidth?: boolean;
+  asChild?: boolean;
 }
 
 const buttonStyles = {
@@ -45,11 +46,29 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       fullWidth = false,
       children,
       disabled,
+      asChild = false,
       ...props
     },
     ref
   ) => {
     const isDisabled = disabled || loading;
+
+    if (asChild && typeof children === 'object' && React.isValidElement(children)) {
+      return React.cloneElement(children as React.ReactElement, {
+        className: cn(
+          buttonStyles.base,
+          buttonStyles.variants[variant],
+          buttonStyles.sizes[size],
+          fullWidth && buttonStyles.fullWidth,
+          children.props.className,
+          className
+        ),
+        disabled: isDisabled,
+        ariaBusy: loading,
+        ariaDisabled: isDisabled,
+        ...props,
+      });
+    }
 
     return (
       <button
@@ -97,7 +116,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
 Button.displayName = 'Button';
 
-// Icon button variant
 export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
   size?: 'sm' | 'md' | 'lg';
@@ -127,33 +145,49 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 
 IconButton.displayName = 'IconButton';
 
-// Button group for grouped actions
 export interface ButtonGroupProps extends React.HTMLAttributes<HTMLDivElement> {
-  children: React.ReactNode;
-  ariaLabel?: string;
+  orientation?: 'horizontal' | 'vertical';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
 }
 
 export const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupProps>(
-  ({ className, children, ariaLabel, ...props }, ref) => {
+  ({ className, orientation = 'horizontal', variant, size, children, ...props }, ref) => {
     return (
       <div
         ref={ref}
         role="group"
-        aria-label={ariaLabel}
-        className={cn('inline-flex rounded-lg', className)}
+        className={cn(
+          'inline-flex',
+          orientation === 'horizontal' ? 'flex-row' : 'flex-col',
+          className
+        )}
         {...props}
       >
         {React.Children.map(children, (child, index) => {
           if (!React.isValidElement(child)) return child;
           const isFirst = index === 0;
           const isLast = index === React.Children.count(children) - 1;
-          return React.cloneElement(child as React.ReactElement<any>, {
+          return React.cloneElement(child as React.ReactElement, {
             className: cn(
-              (child.props as any).className,
-              !isFirst && 'rounded-l-none',
-              !isLast && 'rounded-r-none',
-              !isFirst && 'border-l-0'
+              child.props.className,
+              'rounded-none',
+              orientation === 'horizontal'
+                ? isFirst
+                  ? 'rounded-l-lg'
+                  : isLast
+                    ? 'rounded-r-lg'
+                    : ''
+                : isFirst
+                  ? 'rounded-t-lg'
+                  : isLast
+                    ? 'rounded-b-lg'
+                    : '',
+              variant && `data-[variant=${variant}]`,
+              size && `data-[size=${size}]`
             ),
+            variant: variant || child.props.variant,
+            size: size || child.props.size,
           });
         })}
       </div>

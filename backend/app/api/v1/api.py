@@ -2,7 +2,19 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, health, processing, scenes, transcription, providers, user_preferences
+from app.api.v1.endpoints import (
+    auth,
+    health,
+    processing,
+    scenes,
+    transcription,
+    providers,
+    user_preferences,
+    stories,
+    story_beats,
+    story_characters,
+    story_templates,
+)
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -25,6 +37,14 @@ api_router.include_router(providers.router, tags=["providers"])
 
 # User preferences endpoints (PROC-001-LIVE-03)
 api_router.include_router(user_preferences.router, tags=["user"])
+
+# Story Studio endpoints (AI-STORY-STUDIO-FOUNDATION-v1)
+api_router.include_router(stories.router, prefix="/stories", tags=["stories"])
+api_router.include_router(story_beats.router, prefix="/stories", tags=["story-beats"])
+api_router.include_router(story_characters.workspace_router, tags=["workspace-characters"])
+api_router.include_router(story_characters.story_router, tags=["story-characters"])
+api_router.include_router(story_characters.character_router, tags=["characters"])
+api_router.include_router(story_templates.router, prefix="/templates", tags=["story-templates"])
 
 # Source management endpoints
 # Note: source_store will be injected via create_app, so we don't include it here

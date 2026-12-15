@@ -1,0 +1,22 @@
+# Entertainment Story Generation Prompt
+
+## System Prompt
+
+You are an entertainment writer. Generate engaging, emotionally resonant stories for entertainment.
+
+## User Prompt Template
+
+{base_prompt}
+
+Entertainment focus:
+- Tone: {tone}
+- Sub-genre: {sub_genre}
+- Target platform: {target_platform}
+- Format: {format_type}
+
+Structure requirements:
+- Strong hook in first beat
+- Clear character arcs
+- Escalating tension and stakes
+- Satisfying resolution
+- Memorable moments

@@ -147,6 +147,7 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None  # For evaluation (different from whisper)
     openai_model_id: str = "gpt-4o-mini"
     default_eval_provider: str = "gemini-4-hydrogen"
+    default_story_generation_provider: str = "gemini-4-hydrogen"
 
     # NVIDIA API Catalog (PROC-001-AI-EVAL) - distinct from NVIDIA_NIM_* (transcription)
     nvidia_api_catalog_api_key: str | None = None
@@ -165,6 +166,15 @@ class Settings(BaseSettings):
     google_cloud_project: str | None = None
     google_cloud_location: str = "us-central1"
     google_application_credentials: str | None = None  # Path to service account JSON
+
+    # AI-STORY-STUDIO-FOUNDATION-v1: Story Generation
+    story_generation_default_provider: str = "gemini-4-hydrogen"
+    story_generation_default_model: str = "gemini-4-hydrogen"
+    story_generation_max_tokens: int = 8192
+    story_generation_temperature: float = 0.7
+    story_generation_top_p: float = 0.9
+    story_generation_timeout_seconds: int = 120
+    story_generation_max_retries: int = 3
 
     # Audio Extraction
     audio_sample_rate: int = 16000
@@ -582,6 +592,35 @@ class Settings(BaseSettings):
     @property
     def GOOGLE_APPLICATION_CREDENTIALS(self) -> str | None:
         return self.google_application_credentials
+
+    # AI-STORY-STUDIO-FOUNDATION-v1: Story Generation
+    @property
+    def STORY_GENERATION_DEFAULT_PROVIDER(self) -> str:
+        return self.story_generation_default_provider
+
+    @property
+    def STORY_GENERATION_DEFAULT_MODEL(self) -> str:
+        return self.story_generation_default_model
+
+    @property
+    def STORY_GENERATION_MAX_TOKENS(self) -> int:
+        return self.story_generation_max_tokens
+
+    @property
+    def STORY_GENERATION_TEMPERATURE(self) -> float:
+        return self.story_generation_temperature
+
+    @property
+    def STORY_GENERATION_TOP_P(self) -> float:
+        return self.story_generation_top_p
+
+    @property
+    def STORY_GENERATION_TIMEOUT_SECONDS(self) -> int:
+        return self.story_generation_timeout_seconds
+
+    @property
+    def STORY_GENERATION_MAX_RETRIES(self) -> int:
+        return self.story_generation_max_retries
 
     @property
     def ENVIRONMENT(self) -> str:

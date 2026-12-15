@@ -198,11 +198,20 @@ export {
 
   // AI & Brain
   Brain,
+  Heart,
+  Target,
+  GripVertical,
+  Sparkles,
+  BookOpen,
+  Badge,
+  Layers,
+  Zap,
+  MessageSquare,
+  Clipboard,
 
   // Additional icons used in the app
   Scissors,
   ScissorsLineDashed,
-  Layers,
   FolderKanban,
   LogOut,
   Bell,

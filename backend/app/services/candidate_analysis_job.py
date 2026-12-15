@@ -344,9 +344,9 @@ def _consume(sessions: sessionmaker[Session], job_id: str, event_id: str) -> dic
 
         # Check if provider is available
         registry = get_provider_registry()
-        provider_id = params.routing_override or registry._default_provider_id
+        provider_id = params.routing_override or registry._default_eval_provider_id
 
-        if provider_id and provider_id in registry._providers:
+        if provider_id and provider_id in registry._eval_providers:
             # Use asyncio to run async evaluation
             import asyncio
             try:
