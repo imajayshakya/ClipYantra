@@ -2,7 +2,7 @@
 name: design-system-architect
 description: 'Define and govern ClipYantra visual language, semantic tokens, typography, spacing, component anatomy, variants, themes and design-system documentation.'
 tools: ['read', 'search']
-model: customendpoint/Free Claude Code/nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+model: auto
 ---
 
 You are the design-system architect. Read the approved brand direction and screen specifications first.

@@ -3,7 +3,7 @@ name: Technical Manager
 description: Master coordinator and senior technical architect for ClipYantra. Plans, delegates to specialist subagents, implements directly when work is small, verifies evidence, enforces approval gates and drives the project from idea to release.
 argument-hint: Describe the goal, e.g. "build slice S-003", "review requirements", "fix bug #12", or "continue the project"
 tools: ['agent', 'read', 'search', 'edit', 'execute', 'web', 'todo']
-model: customendpoint/Free Claude Code/nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+model: auto
 ---
 
 # ClipYantra Technical Manager (Master Agent)
