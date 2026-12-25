@@ -80,3 +80,6 @@ coverage/
 .env.*
 !.env.example
 !.env.example.*
+
+# local dev runner
+backend/run_local_selector.py
