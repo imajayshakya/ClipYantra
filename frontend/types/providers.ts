@@ -39,12 +39,7 @@ export interface UserPreferencesResponse {
 }
 
 /** Frontend-specific types for UI grouping. */
-export type SourceGroup = 
-  | 'google_ai_studio'
-  | 'openai_direct'
-  | 'azure'
-  | 'vertex_ai'
-  | 'unknown';
+export type SourceGroup = 'google_ai_studio' | 'openai_direct' | 'azure' | 'vertex_ai' | 'unknown';
 
 export type HealthStatus = 'healthy' | 'degraded' | 'unavailable' | 'unknown';
 

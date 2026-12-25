@@ -52,13 +52,13 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
 Card.displayName = 'Card';
 
 export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
-  title: string;
+  title?: string;
   description?: string;
   action?: React.ReactNode;
 }
 
 export const CardHeader = React.forwardRef<HTMLDivElement, CardHeaderProps>(
-  ({ className, title, description, action, ...props }, ref) => {
+  ({ className, title, description, action, children, ...props }, ref) => {
     return (
       <div
         ref={ref}
@@ -66,11 +66,19 @@ export const CardHeader = React.forwardRef<HTMLDivElement, CardHeaderProps>(
         {...props}
       >
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-semibold text-surface-900 dark:text-surface-100">
-            {title}
-          </h3>
-          {description && (
-            <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">{description}</p>
+          {children ? (
+            children
+          ) : (
+            <>
+              {title && (
+                <h3 className="truncate text-lg font-semibold text-surface-900 dark:text-surface-100">
+                  {title}
+                </h3>
+              )}
+              {description && (
+                <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">{description}</p>
+              )}
+            </>
           )}
         </div>
         {action && <div className="flex-shrink-0">{action}</div>}
@@ -80,6 +88,45 @@ export const CardHeader = React.forwardRef<HTMLDivElement, CardHeaderProps>(
 );
 
 CardHeader.displayName = 'CardHeader';
+
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+export const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ className, level = 3, children, ...props }, ref) => {
+    const Tag: React.ElementType = `h${level}`;
+    return (
+      <Tag
+        ref={ref}
+        className={cn('text-lg font-semibold text-surface-900 dark:text-surface-100', className)}
+        {...props}
+      >
+        {children}
+      </Tag>
+    );
+  }
+);
+
+CardTitle.displayName = 'CardTitle';
+
+export interface CardDescriptionProps extends React.HTMLAttributes<HTMLParagraphElement> {}
+
+export const CardDescription = React.forwardRef<HTMLParagraphElement, CardDescriptionProps>(
+  ({ className, children, ...props }, ref) => {
+    return (
+      <p
+        ref={ref}
+        className={cn('mt-1 text-sm text-surface-500 dark:text-surface-400', className)}
+        {...props}
+      >
+        {children}
+      </p>
+    );
+  }
+);
+
+CardDescription.displayName = 'CardDescription';
 
 export interface CardContentProps extends React.HTMLAttributes<HTMLDivElement> {}
 

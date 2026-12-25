@@ -116,6 +116,38 @@
     --z-tooltip: 1600;
   }
 
+  .inspector-crop-overlay {
+    position: absolute;
+    z-index: 4;
+    border: 2px solid var(--border-focus);
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 35%);
+    pointer-events: none;
+  }
+
+  .inspector-caption-preview {
+    position: absolute;
+    z-index: 5;
+    max-width: 80%;
+    transform: translate(-50%, -50%);
+    padding: 4px 8px;
+    color: var(--text-inverse);
+    background: rgb(0 0 0 / 65%);
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 1.25;
+    pointer-events: none;
+  }
+
+  .inspector-brand-preview {
+    position: absolute;
+    z-index: 5;
+    right: 16px;
+    bottom: 16px;
+    color: var(--text-inverse);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+    pointer-events: none;
+  }
+
   /* Dark theme */
   .dark {
     --background-primary: #09090b;
@@ -247,7 +279,7 @@
   }
 
   .btn-outline {
-    @apply btn border-border border bg-transparent hover:bg-surface-100 active:bg-surface-200;
+    @apply btn border border-border bg-transparent hover:bg-surface-100 active:bg-surface-200;
   }
 
   .btn-sm {
@@ -264,7 +296,7 @@
 
   /* Input base */
   .input {
-    @apply border-border w-full rounded-lg border bg-background-primary px-4 py-2.5 text-body-md text-text-primary transition-all duration-fast placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-surface-100 disabled:text-text-muted;
+    @apply w-full rounded-lg border border-border bg-background-primary px-4 py-2.5 text-body-md text-text-primary transition-all duration-fast placeholder:text-text-muted focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-surface-100 disabled:text-text-muted;
   }
 
   .input-error {
@@ -278,11 +310,11 @@
 
   /* Card */
   .card {
-    @apply border-border rounded-xl border bg-background-primary shadow-sm transition-shadow duration-fast hover:shadow-md;
+    @apply rounded-xl border border-border bg-background-primary shadow-sm transition-shadow duration-fast hover:shadow-md;
   }
 
   .card-header {
-    @apply border-border border-b px-6 py-4;
+    @apply border-b border-border px-6 py-4;
   }
 
   .card-content {
@@ -290,7 +322,7 @@
   }
 
   .card-footer {
-    @apply border-border rounded-b-xl border-t bg-surface-50/50 px-6 py-4;
+    @apply rounded-b-xl border-t border-border bg-surface-50/50 px-6 py-4;
   }
 
   /* Badge */
@@ -325,11 +357,11 @@
 
   /* Divider */
   .divider {
-    @apply bg-border h-px;
+    @apply h-px bg-border;
   }
 
   .divider-vertical {
-    @apply bg-border h-full w-px;
+    @apply h-full w-px bg-border;
   }
 
   /* Tooltip */

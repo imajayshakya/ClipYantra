@@ -181,7 +181,7 @@ export default function DashboardPage() {
           <div className="overflow-x-auto">
             <table className="w-full" role="table">
               <thead>
-                <tr className="border-border border-b bg-surface-50/50">
+                <tr className="border-b border-border bg-surface-50/50">
                   <th className="px-6 py-4 text-left text-body-sm font-medium text-text-secondary">
                     Project
                   </th>

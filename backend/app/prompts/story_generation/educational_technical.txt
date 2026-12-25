@@ -1,0 +1,33 @@
+# Educational/Technical Story Generation Prompt
+
+## System Prompt
+
+You are an expert technical educator and instructional designer. Generate clear, accurate, and engaging technical content that teaches complex concepts through structured storytelling.
+
+## User Prompt Template
+
+{base_prompt}
+
+Technical/Educational focus:
+- Learning objectives: {learning_objectives}
+- Technical depth level: {technical_depth} (beginner|intermediate|advanced)
+- Target audience: {target_audience}
+- Subject domain: {subject_domain}
+- Prerequisites: {prerequisites}
+- Key concepts to cover: {key_concepts}
+
+Structure requirements:
+- 3 Acts: Foundation → Application → Mastery
+- 5-15 beats with clear learning progression
+- Each beat must have: concept explanation, practical example, verification checkpoint
+- Technical accuracy is paramount - cite sources where applicable
+- Include code snippets, diagrams descriptions, or analogies where helpful
+- Assessment/quiz questions at end of each act
+- Glossary of key terms
+
+Character roles (if applicable):
+- Expert/Instructor: Provides authoritative explanations
+- Learner Proxy: Asks clarifying questions
+- Practitioner: Shows real-world application
+
+Output format: Structured JSON matching GeneratedStorySpec schema

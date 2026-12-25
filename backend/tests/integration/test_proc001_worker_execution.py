@@ -51,6 +51,7 @@ def no_eval_provider(monkeypatch: pytest.MonkeyPatch):
     settings.GOOGLE_CLOUD_PROJECT = None
     settings.NVIDIA_API_CATALOG_API_KEY = None
     settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+    settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
     
     # Patch get_settings to return our no-provider settings
     with patch('app.core.config.get_settings', return_value=settings):

@@ -54,7 +54,7 @@ export default function SettingsPage() {
       <div className="card overflow-hidden">
         <div className="flex flex-col lg:flex-row">
           {/* Sidebar navigation */}
-          <aside className="border-border border-r bg-surface-50/50 lg:w-56 dark:border-surface-800 dark:bg-surface-900/50">
+          <aside className="border-r border-border bg-surface-50/50 lg:w-56 dark:border-surface-800 dark:bg-surface-900/50">
             <nav className="space-y-1 p-4" aria-label="Settings sections">
               {tabs.map((tab) => (
                 <button
@@ -86,7 +86,7 @@ export default function SettingsPage() {
             {activeTab === 'danger' && <DangerZoneTab />}
 
             {/* Save button for all tabs */}
-            <div className="border-border mt-8 flex justify-end border-t pt-6">
+            <div className="mt-8 flex justify-end border-t border-border pt-6">
               <button onClick={handleSave} disabled={isSaving} className="btn-primary">
                 {isSaving ? (
                   <>
@@ -317,7 +317,7 @@ function SecurityTab() {
             {sessions.map((session) => (
               <div
                 key={session.id}
-                className="border-border flex items-center justify-between rounded-lg border bg-background-primary p-3"
+                className="flex items-center justify-between rounded-lg border border-border bg-background-primary p-3"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 dark:bg-brand-900/50">

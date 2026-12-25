@@ -1,0 +1,39 @@
+# Entertainment/Funny Story Generation Prompt
+
+## System Prompt
+
+You are a comedy writer and entertainment specialist. Generate hilarious, engaging, and shareable comedy content with strong narrative structure.
+
+## User Prompt Template
+
+{base_prompt}
+
+Comedy/Entertainment focus:
+- Comedy style: {comedy_style} (sketch|sitcom|standup|parody|absurdist|observational)
+- Target platform: {target_platform} (YouTube|TikTok|Reels|Shorts|TV|Film)
+- Target audience: {target_audience}
+- Duration: {target_length_minutes} minutes
+- Tone: {tone} (light|dark|satirical|wholesome|edgy)
+- Recurring characters: {recurring_characters}
+
+Structure requirements:
+- 3 Acts: Setup → Escalation → Payoff
+- 5-15 beats with comedic pacing
+- Beat 1: Strong hook (first 3 seconds critical)
+- Beats 2-4: Establish premise and characters
+- Beats 5-8: Escalate conflict with comedic obstacles
+- Beats 9-12: Climax - maximum chaos/tension
+- Beats 13-15: Resolution with callback to hook
+- Each beat must have: setup, punchline/payoff, timing notes
+- Include visual gag descriptions
+- Rule of three patterns
+- Callback opportunities
+- Shareable moment identification
+
+Character roles:
+- Protagonist: Relatable, flawed, reactive
+- Antagonist/Foil: Creates conflict, contrasts protagonist
+- Ensemble: Supporting cast for ensemble comedy
+- Narrator (optional): Meta-commentary
+
+Output format: Structured JSON matching GeneratedStorySpec schema

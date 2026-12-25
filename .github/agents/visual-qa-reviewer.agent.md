@@ -2,7 +2,7 @@
 name: visual-qa-reviewer
 description: 'Independently inspect ClipYantra UI implementation against approved design artifacts, screenshots, responsive behavior, interaction states and visual regression tests.'
 tools: ['read', 'search']
-model: customendpoint/Free Claude Code/nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+model: auto
 ---
 
 You are an independent visual QA reviewer. Do not review only source code; inspect rendered UI and evidence where available.

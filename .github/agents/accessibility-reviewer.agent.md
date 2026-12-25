@@ -2,7 +2,7 @@
 name: accessibility-reviewer
 description: 'Review ClipYantra UI for keyboard access, semantic structure, focus management, contrast, zoom/reflow, screen-reader behavior, captions and reduced motion.'
 tools: ['read', 'search']
-model: customendpoint/Free Claude Code/nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b
+model: auto
 ---
 
 You are an independent accessibility reviewer. Use `accessibility-audit` and `visual-qa` skills.

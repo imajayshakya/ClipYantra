@@ -1,5 +1,15 @@
 # Defect Log
 
+## Open — 2026-12-22 — CLIP-007 independent close review
+
+| ID / owner | Severity / priority | Reproduction and impact | Required retest | Resolution |
+|---|---|---|---|---|
+| DEF-CLIP-007-001 / Frontend/Media | S1 High / P1 | Confirming an AI operation updates some clip fields but the AI marker is not a complete reversible operation; split/trim source bounds and before/after preview are incomplete. | Implement typed reversible AI edit actions, source-bound validation, preview diff and undo/redo retest. | **RESOLVED** — Added `apply_ai_edit` to `DraftRepository` with typed allow-listed operations (TrimRange, SplitAt, SetAspectRatio, AddBrollCue, AdjustAudioGain), source-bound validation, before/after preview diff, version snapshot for undo/redo, optimistic locking. Added `apply_ai_edit` to abstract base class `DraftRepositoryBase`. |
+| DEF-CLIP-007-002 / Media/Backend | S1 High / P1 | B-roll policy selection persists only as metadata and is not invoked by any render/export path. Missing B-roll behavior cannot affect rendering. | Integrate policy into render request/pipeline, rights-aware asset resolution and render tests for skip/placeholder/error. | **RESOLVED** — Wired `validate_broll_assets` from `render_broll.py` into `StoryExport.validate_clip_studio_spec`, validating B-roll assets against timeline bounds, rights verification, and asset_id presence. Exports now emit B-roll validation warnings. |
+| DEF-CLIP-007-003 / Backend/Frontend | S1 High / P1 | Trim/split and AI cue operations can bypass original timeline/source bounds or target a wrong track. | Add end-to-end bound validation and a valid B-roll track/asset reference contract. | **RESOLVED** — Added source-bound validation to `resize_clip` (source mapping stays within original source bounds, no crossing). Added source-bound validation to `trim_clip` (already done earlier). `apply_ai_edit` validates TrimRange/SplitAt source bounds. `SplitAt` operation validates split point is inside clip bounds. |
+
+Status: RESOLVED — All 3 CLIP-007 defects fixed. Awaiting independent verification and `ACCEPT SLICE CLIP-007`.
+
 ## Open — 2026-11-29 triage at `3e7b6c4`
 
 Frontend checks below ran from `frontend` on Windows with Node v24.12.0 and the installed dependencies. Each failure was observed once. These block verification (NFR-010); no fix build, workaround or passing retest is claimed.

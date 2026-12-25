@@ -1,7 +1,7 @@
 """Base protocol and models for AI evaluation providers."""
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import Any, List, Optional
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 
@@ -138,6 +138,82 @@ class EvaluationProvider(ABC):
     @abstractmethod
     async def evaluate(self, request: EvaluationRequest) -> EvaluationResult:
         """Evaluate a candidate clip."""
+        ...
+
+    @abstractmethod
+    async def health_check(self) -> bool:
+        """Check provider availability and credentials."""
+        ...
+
+
+# =========================================================================
+# AI-STORY-STUDIO-FOUNDATION-v1: Story Generation Provider Protocol
+# =========================================================================
+
+
+class StoryGenerationRequest(BaseModel):
+    """Request for story generation."""
+
+    generation_type: str = Field(..., pattern="^(outline|beats|characters|dialogue|full|refine)$")
+    prompt: str = Field(..., min_length=1, max_length=100000)
+    context: dict[str, Any] = Field(default_factory=dict)
+    story_metadata: dict[str, Any] = Field(default_factory=dict)
+    existing_content: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class StoryGenerationResponse(BaseModel):
+    """Response from story generation."""
+
+    content: str
+    parsed_output: dict[str, Any] | None = None
+    tokens_input: int = Field(..., ge=0)
+    tokens_output: int = Field(..., ge=0)
+    cost_estimate_usd: float = Field(..., ge=0)
+    latency_ms: int = Field(..., ge=0)
+    model_id: str
+    confidence: float = Field(default=1.0, ge=0, le=1)
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class StoryGenerationCapability(BaseModel):
+    """Capability description for a story generation provider."""
+
+    provider_name: str = Field(..., description="Unique provider identifier")
+    model_id: str = Field(..., description="Model identifier")
+    supported_generation_types: list[str] = Field(
+        default_factory=lambda: ["outline", "beats", "characters", "dialogue", "full", "refine"],
+        description="Supported generation types"
+    )
+    max_context_tokens: int = Field(..., gt=0, description="Maximum combined input+output tokens")
+    supports_structured_output: bool = Field(..., description="Native JSON schema enforcement")
+    supports_streaming: bool = Field(default=False, description="Supports streaming responses")
+    cost_per_1m_input_usd: float = Field(..., ge=0, description="Cost per 1M input tokens")
+    cost_per_1m_output_usd: float = Field(..., ge=0, description="Cost per 1M output tokens")
+    rate_limit_rpm: int = Field(..., gt=0, description="Requests per minute limit")
+    rate_limit_tpm: int = Field(..., gt=0, description="Tokens per minute limit")
+    supported_languages: list[str] = Field(
+        default_factory=list,
+        description="ISO 639-1 language codes supported"
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class StoryGenerationProvider(ABC):
+    """Abstract base class for story generation providers."""
+
+    @property
+    @abstractmethod
+    def capability(self) -> StoryGenerationCapability:
+        """Return provider capability description."""
+        ...
+
+    @abstractmethod
+    async def generate(self, request: StoryGenerationRequest) -> StoryGenerationResponse:
+        """Generate story content."""
         ...
 
     @abstractmethod

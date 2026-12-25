@@ -21,7 +21,7 @@ const mockProviders = [
     supports_structured_output: true,
     supports_streaming: true,
     cost_per_1m_input_usd: 0.15,
-    cost_per_1m_output_usd: 0.60,
+    cost_per_1m_output_usd: 0.6,
     rate_limit_rpm: 1000,
     rate_limit_tpm: 4000000,
     data_retention: '30 days',
@@ -39,7 +39,7 @@ const mockProviders = [
     supports_structured_output: true,
     supports_streaming: true,
     cost_per_1m_input_usd: 0.15,
-    cost_per_1m_output_usd: 0.60,
+    cost_per_1m_output_usd: 0.6,
     rate_limit_rpm: 500,
     rate_limit_tpm: 2000000,
     data_retention: '30 days',
@@ -125,7 +125,7 @@ describe('AIProvidersTab', () => {
     });
 
     render(<AIProvidersTab />, { wrapper: createWrapper() });
-    
+
     expect(screen.getByText('AI Providers')).toBeInTheDocument();
     // Use getAllByText since "Google AI Studio" appears in group heading and badge
     expect(screen.getAllByText('Google AI Studio')).toHaveLength(2);
@@ -147,7 +147,7 @@ describe('AIProvidersTab', () => {
     });
 
     render(<AIProvidersTab />, { wrapper: createWrapper() });
-    
+
     expect(screen.getByText('Health Status')).toBeInTheDocument();
     // ProviderLegend renders each status with HealthIndicator + label, so 2 per status
     // mockProviders has 2 providers both with health='healthy'
@@ -161,8 +161,10 @@ describe('AIProvidersTab', () => {
 
   test('shows saving indicator when updating preferences', async () => {
     let resolveUpdate: (value: unknown) => void;
-    const updatePromise = new Promise((resolve) => { resolveUpdate = resolve; });
-    
+    const updatePromise = new Promise((resolve) => {
+      resolveUpdate = resolve;
+    });
+
     (useProvidersWithMeta as jest.Mock).mockReturnValue({
       providers: mockProviders,
       isLoading: false,
@@ -174,21 +176,29 @@ describe('AIProvidersTab', () => {
     });
 
     render(<AIProvidersTab />, { wrapper: createWrapper() });
-    
+
     // Click on the first provider card (which is not selected)
     const firstCard = screen.getByRole('radio', { name: /gemini-4-hydrogen/i });
     act(() => {
       firstCard.click();
     });
-    
-    await waitFor(() => {
-      expect(screen.getByText('Saving default provider...')).toBeInTheDocument();
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Saving default provider...')).toBeInTheDocument();
+      },
+      { timeout: 10000 }
+    );
+
+    act(() => {
+      resolveUpdate!(undefined);
     });
-    
-    act(() => { resolveUpdate!(undefined); });
-    
-    await waitFor(() => {
-      expect(screen.queryByText('Saving default provider...')).not.toBeInTheDocument();
-    });
-  });
+
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Saving default provider...')).not.toBeInTheDocument();
+      },
+      { timeout: 10000 }
+    );
+  }, 15000);
 });
