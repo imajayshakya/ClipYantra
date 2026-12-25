@@ -1,5 +1,5 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
-import { AIProvidersTab } from '@/app/(dashboard)/settings/components/AIProvidersTab';
+import { AIProvidersTab } from '@/app/dashboard/settings/components/AIProvidersTab';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode } from 'react';
 

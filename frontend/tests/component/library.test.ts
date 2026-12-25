@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { render, screen, within } from '@testing-library/react';
-import LibraryPage from '../../app/(dashboard)/library/page';
+import LibraryPage from '../../app/dashboard/library/page';
 
 test('names the duplicate action for the project in its library row', () => {
   render(createElement(LibraryPage));

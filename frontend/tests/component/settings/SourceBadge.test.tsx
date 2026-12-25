@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { SourceBadge } from '@/app/(dashboard)/settings/components/SourceBadge';
+import { SourceBadge } from '@/app/dashboard/settings/components/SourceBadge';
 import { SOURCE_LABELS, SOURCE_BADGE_STYLES } from '@/types/providers';
 
 describe('SourceBadge', () => {

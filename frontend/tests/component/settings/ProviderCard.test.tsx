@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { ProviderCard } from '@/app/(dashboard)/settings/components/ProviderCard';
+import { ProviderCard } from '@/app/dashboard/settings/components/ProviderCard';
 import type { ProviderWithMeta } from '@/types/providers';
 
 const mockProvider: ProviderWithMeta = {

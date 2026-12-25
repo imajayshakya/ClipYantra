@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { ProviderGroup } from '@/app/(dashboard)/settings/components/ProviderGroup';
+import { ProviderGroup } from '@/app/dashboard/settings/components/ProviderGroup';
 import type { ProviderWithMeta } from '@/types/providers';
 
 const mockProviders: ProviderWithMeta[] = [

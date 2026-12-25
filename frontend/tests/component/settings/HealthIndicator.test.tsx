@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { HealthIndicator } from '@/app/(dashboard)/settings/components/HealthIndicator';
+import { HealthIndicator } from '@/app/dashboard/settings/components/HealthIndicator';
 
 describe('HealthIndicator', () => {
   const statuses: Array<'healthy' | 'degraded' | 'unavailable' | 'unknown'> = [
