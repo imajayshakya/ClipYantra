@@ -17,6 +17,7 @@ class TestProviderRegistry:
         settings.GEMINI_API_KEY = "gemini-key"
         settings.OPENAI_API_KEY = "openai-key"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         return settings
 
     @pytest.fixture
@@ -76,7 +77,7 @@ class TestProviderRegistry:
 
     def test_get_unknown_provider_raises(self, registry):
         """Test getting unknown provider raises ValueError."""
-        with pytest.raises(ValueError, match="Provider 'unknown' not configured"):
+        with pytest.raises(ValueError, match="Evaluation provider 'unknown' not configured"):
             registry.get("unknown")
 
     def test_list_capabilities(self, registry):
@@ -147,6 +148,8 @@ class TestProviderRegistry:
         settings = MagicMock()
         settings.GEMINI_API_KEY = None
         settings.OPENAI_API_KEY = None
+        settings.NVIDIA_API_CATALOG_API_KEY = None
+        settings.NVIDIA_API_CATALOG_BASE_URL = "https://integrate.api.nvidia.com/v1"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
         
         with patch('app.providers.registry.GeminiMultimodalProvider'), \
@@ -154,7 +157,7 @@ class TestProviderRegistry:
             registry = ProviderRegistry(settings)
             assert len(registry.get_provider_ids()) == 0
             
-            with pytest.raises(ValueError, match="Provider 'gemini-4-hydrogen' not configured. Available: \[\]"):
+            with pytest.raises(ValueError, match="No provider specified and no default configured"):
                 registry.get()
 
     def test_default_provider_fallback(self, mock_settings):
@@ -173,8 +176,9 @@ class TestProviderRegistry:
             mock_openai_class.return_value = mock_openai
             
             registry = ProviderRegistry(mock_settings)
-            # Should fall back to first available
-            assert registry._default_provider_id in ["gemini-4-hydrogen", "gpt-4o-mini"]
+            # Should fall back to first available for both eval and story
+            assert registry._default_eval_provider_id in ["gemini-4-hydrogen", "gpt-4o-mini"]
+            assert registry._default_story_provider_id in ["gemini-4-hydrogen", "gpt-4o-mini"]
 
     def test_estimate_tokens(self, registry):
         """Test token estimation."""

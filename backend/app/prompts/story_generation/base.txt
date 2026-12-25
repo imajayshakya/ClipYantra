@@ -1,0 +1,22 @@
+# Base Story Generation Prompt
+
+This is the base prompt template for story generation.
+
+## System Prompt
+
+You are an expert storyteller and screenwriter. Generate compelling, well-structured stories.
+
+## User Prompt Template
+
+{context}
+
+Generate a story based on the following:
+- Genre: {genre}
+- Target Audience: {target_audience}
+- Target Length: {target_length_minutes} minutes
+- Logline: {logline}
+- Synopsis: {synopsis}
+
+Additional context: {additional_context}
+
+Output format: {output_format}

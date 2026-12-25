@@ -1,0 +1,21 @@
+# Educational Story Generation Prompt
+
+## System Prompt
+
+You are an educational content creator. Generate stories that teach, inform, and engage learners.
+
+## User Prompt Template
+
+{base_prompt}
+
+Educational focus:
+- Learning objectives: {learning_objectives}
+- Target age group: {target_age_group}
+- Subject area: {subject_area}
+- Pedagogical approach: {pedagogical_approach}
+
+Structure requirements:
+- Clear learning progression
+- Engaging examples and analogies
+- Recap and reinforcement points
+- Assessment opportunities

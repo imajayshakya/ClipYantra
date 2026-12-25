@@ -22,6 +22,7 @@ class TestMultiSourceRegistry:
         settings.OPENAI_API_KEY = "test-openai-key"
         settings.OPENAI_MODEL_ID = "gpt-4o-mini"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         
         # Azure OpenAI
         settings.AZURE_OPENAI_ENDPOINT = "https://test.openai.azure.com"
@@ -233,6 +234,7 @@ class TestRegistryPartialConfig:
         settings.GOOGLE_CLOUD_PROJECT = None  # Not configured
         
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         
         return settings
 
@@ -279,6 +281,7 @@ class TestRegistryPartialConfig:
         settings.AZURE_OPENAI_ENDPOINT = None
         settings.GOOGLE_CLOUD_PROJECT = None
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"  # But not configured!
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         
         with patch('app.providers.registry.OpenAIMultimodalProvider') as mock_openai:
             mock_openai_instance = MagicMock()
@@ -291,8 +294,9 @@ class TestRegistryPartialConfig:
             
             registry = ProviderRegistry(settings)
             
-            # Default should fall back to available provider
-            assert registry._default_provider_id == "gpt-4o-mini"
+            # Default should fall back to available provider for both eval and story
+            assert registry._default_eval_provider_id == "gpt-4o-mini"
+            assert registry._default_story_provider_id == "gpt-4o-mini"
 
 
 class TestRegistryNoProviders:
@@ -306,6 +310,7 @@ class TestRegistryNoProviders:
         settings.AZURE_OPENAI_ENDPOINT = None
         settings.GOOGLE_CLOUD_PROJECT = None
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         
         with pytest.warns(UserWarning) or patch('builtins.print') as mock_print:
             registry = ProviderRegistry(settings)
@@ -318,9 +323,12 @@ class TestRegistryNoProviders:
         settings.OPENAI_API_KEY = None
         settings.AZURE_OPENAI_ENDPOINT = None
         settings.GOOGLE_CLOUD_PROJECT = None
+        settings.NVIDIA_API_CATALOG_API_KEY = None
+        settings.NVIDIA_API_CATALOG_BASE_URL = "https://integrate.api.nvidia.com/v1"
         settings.DEFAULT_EVAL_PROVIDER = "gemini-4-hydrogen"
+        settings.DEFAULT_STORY_GENERATION_PROVIDER = "gemini-4-hydrogen"
         
         registry = ProviderRegistry(settings)
         
-        with pytest.raises(ValueError, match="not configured. Available: \[\]"):
+        with pytest.raises(ValueError, match="No provider specified and no default configured"):
             registry.get()

@@ -36,6 +36,7 @@ class ProposalCandidate:
     rationale: str
     transcript_excerpt: str
     score_breakdown: dict
+    candidate_id: str = None  # Set after DB insert for evaluation linking
 
 
 class CandidateProposer:

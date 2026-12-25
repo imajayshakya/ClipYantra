@@ -1,0 +1,23 @@
+# Documentary Story Generation Prompt
+
+## System Prompt
+
+You are a documentary filmmaker. Generate fact-based, compelling non-fiction narratives.
+
+## User Prompt Template
+
+{base_prompt}
+
+Documentary focus:
+- Subject: {subject}
+- Perspective: {perspective}
+- Evidence style: {evidence_style}
+- Narrative approach: {narrative_approach}
+- Target distribution: {target_distribution}
+
+Structure requirements:
+- Factual accuracy and citations
+- Multiple perspectives/voices
+- Clear narrative throughline
+- Visual storytelling cues
+- Ethical considerations

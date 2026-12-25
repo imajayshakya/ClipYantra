@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.dependencies import get_current_principal, get_current_workspace_id, get_db_session
 from app.db.job_repository import JobRepository, RetryConflict, RetryTargetNotFound
-from app.db.models import MediaAsset, Transcript, TranscriptSegment
+from app.db.models import MediaAsset, Transcript, TranscriptSegment, utc_now
+from app.db.scene_rights import SceneRightsBlocked
 from app.db.session import get_db
 from app.schemas.transcription import (
     TranscribeRequest,
@@ -19,6 +20,7 @@ from app.schemas.transcription import (
     TranscriptionStatusResponse,
     TranscriptListResponse,
     TranscriptResponse,
+    TranscriptSegmentResponse,
 )
 from app.services.auth import AuthPrincipal
 
@@ -59,6 +61,11 @@ async def start_transcription(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+    except SceneRightsBlocked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Source rights declaration blocks transcription",
+        )
 
     return TranscriptionJobStatusResponse(
         job_id=job_id,
@@ -77,6 +84,7 @@ async def start_transcription(
 async def get_transcription_status(
     media_asset_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     sessions: sessionmaker[Session] = Depends(get_db_session),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptionStatusResponse:
@@ -215,6 +223,7 @@ async def retry_transcription_endpoint(
 async def list_transcripts(
     media_asset_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> list[TranscriptListResponse]:
     """List all transcripts for a media asset."""
@@ -258,6 +267,7 @@ async def get_transcript(
     media_asset_id: UUID,
     transcript_id: UUID,
     workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
     db: AsyncSession = Depends(get_db),
 ) -> TranscriptResponse:
     """Get transcript by ID with all segments."""
@@ -305,6 +315,19 @@ async def get_transcript(
         segment_count=len(segments) if segments else 0,
         total_duration_ms=sum(s.end_ms - s.start_ms for s in segments) if segments else 0,
         provider_metadata={},
+        segments=[
+            TranscriptSegmentResponse(
+                id=segment.id,
+                sequence_index=idx,
+                start_ms=segment.start_ms,
+                end_ms=segment.end_ms,
+                text=segment.text,
+                confidence=segment.confidence,
+                speaker=segment.speaker,
+                word_alignments=None,
+            )
+            for idx, segment in enumerate(segments)
+        ],
         created_at=transcript.created_at,
         updated_at=transcript.updated_at,
     )
@@ -402,4 +425,141 @@ async def retry_transcription(
         media_asset_id=str(media_asset_id),
         status="queued",
         progress_percent=0,
+    )
+# --- TRN-002: Transcription fallback policy and history routes ---
+
+from app.repositories.transcription_repository import TranscriptionRepository  # noqa: E402
+from app.schemas.transcription import (  # noqa: E402
+    FallbackHistoryListResponse,
+    FallbackHistoryResponse,
+    FallbackPolicyRequest,
+    FallbackPolicyResponse,
+)
+
+
+@router.get(
+    "/{media_asset_id}/transcription-fallback-policy",
+    response_model=FallbackPolicyResponse,
+    summary="Get workspace fallback policy",
+    description="Get the transcription fallback policy configuration for a workspace",
+)
+async def get_fallback_policy(
+    media_asset_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
+    db: AsyncSession = Depends(get_db),
+) -> FallbackPolicyResponse:
+    """Get fallback policy for the workspace."""
+    # Verify media asset exists and belongs to workspace
+    media_asset = await db.get(MediaAsset, str(media_asset_id))
+    if not media_asset or media_asset.workspace_id != workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"MediaAsset {media_asset_id} not found",
+        )
+
+    repo = TranscriptionRepository(sessions)
+    policy = repo.get_fallback_policy(workspace_id)
+    if policy is None:
+        # Return a default policy if none configured
+        return FallbackPolicyResponse(
+            id="",
+            workspace_id=workspace_id,
+            enabled=True,
+            provider_chain=["whisperx", "deepgram"],
+            max_attempts=3,
+            retry_delay_ms=1000,
+            created_at=utc_now(),
+            updated_at=utc_now(),
+        )
+
+    return FallbackPolicyResponse.model_validate(policy)
+
+
+@router.patch(
+    "/{media_asset_id}/transcription-fallback-policy",
+    response_model=FallbackPolicyResponse,
+    summary="Update workspace fallback policy",
+    description="Update the transcription fallback policy for a workspace",
+)
+async def update_fallback_policy(
+    media_asset_id: UUID,
+    request: FallbackPolicyRequest,
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
+    db: AsyncSession = Depends(get_db),
+) -> FallbackPolicyResponse:
+    """Update fallback policy for the workspace."""
+    # Verify media asset exists and belongs to workspace
+    media_asset = await db.get(MediaAsset, str(media_asset_id))
+    if not media_asset or media_asset.workspace_id != workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"MediaAsset {media_asset_id} not found",
+        )
+
+    repo = TranscriptionRepository(sessions)
+    policy = repo.upsert_fallback_policy(
+        workspace_id=workspace_id,
+        enabled=request.enabled,
+        provider_chain=request.provider_chain[: request.max_attempts],
+        max_attempts=request.max_attempts,
+        retry_delay_ms=request.retry_delay_ms,
+    )
+
+    return FallbackPolicyResponse.model_validate(policy)
+
+
+@router.get(
+    "/{media_asset_id}/transcripts/{transcript_id}/fallback-history",
+    response_model=FallbackHistoryListResponse,
+    summary="Get fallback history for a transcript",
+    description="Get per-attempt fallback history for a transcript",
+)
+async def get_fallback_history(
+    media_asset_id: UUID,
+    transcript_id: UUID,
+    workspace_id: str = Depends(get_current_workspace_id),
+    principal: AuthPrincipal = Depends(get_current_principal),
+    sessions: sessionmaker[Session] = Depends(get_db_session),
+    db: AsyncSession = Depends(get_db),
+) -> FallbackHistoryListResponse:
+    """Get fallback history for a transcript."""
+    # Verify media asset exists and belongs to workspace
+    media_asset = await db.get(MediaAsset, str(media_asset_id))
+    if not media_asset or media_asset.workspace_id != workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"MediaAsset {media_asset_id} not found",
+        )
+
+    # Verify transcript exists and belongs to this media asset
+    transcript = await db.get(Transcript, str(transcript_id))
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Transcript {transcript_id} not found",
+        )
+    if transcript.media_asset_id != str(media_asset_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Transcript {transcript_id} not found for MediaAsset {media_asset_id}",
+        )
+
+    repo = TranscriptionRepository(sessions)
+    items = repo.get_fallback_history(str(transcript_id))
+    total = repo.count_fallback_history(str(transcript_id))
+
+    history_responses = [FallbackHistoryResponse.model_validate(item) for item in items]
+
+    return FallbackHistoryListResponse(
+        items=history_responses,
+        total=total,
+        page=1,
+        page_size=len(history_responses),
+        total_pages=1,
+        has_next=False,
+        has_prev=False,
     )

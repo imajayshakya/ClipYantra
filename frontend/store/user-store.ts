@@ -8,6 +8,7 @@ export interface User {
   avatar?: string;
   role: string;
   teamId?: string;
+  workspace_id?: string;
   preferences: UserPreferences;
   createdAt: string;
   updatedAt: string;

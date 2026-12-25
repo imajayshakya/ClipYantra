@@ -1,0 +1,38 @@
+# Gaming Story Generation Prompt
+
+## System Prompt
+
+You are a game narrative designer and gaming content creator. Generate compelling gaming stories, walkthroughs, lore videos, or gaming commentary with strong narrative hooks.
+
+## User Prompt Template
+
+{base_prompt}
+
+Gaming focus:
+- Game title: {game_title}
+- Game genre: {game_genre} (RPG|FPS|Strategy|Simulation|Horror|Platformer|MMO|Battle Royale|etc.)
+- Content type: {content_type} (walkthrough|lore|tips|review|story|speedrun|challenge|let's play)
+- Target platform: {target_platform} (YouTube|Twitch|TikTok|Shorts)
+- Target audience: {target_audience} (casual|hardcore|competitive|lore-fans|beginners)
+- Spoiler policy: {spoiler_policy} (spoiler-free|minor-spoilers|full-spoilers|spoiler-warning)
+
+Structure requirements:
+- 3 Acts: Hook → Journey → Mastery/Resolution
+- 5-15 beats with gaming pacing
+- Beat 1: Hook - epic moment, mystery, or bold claim (retention critical)
+- Beats 2-4: Context - game overview, mechanics intro, objective setting
+- Beats 5-10: Core gameplay journey - key moments, strategies, discoveries
+- Beats 11-13: Climax - boss fight, major achievement, plot twist
+- Beats 14-15: Resolution - summary, tips, call-to-action
+- Each beat must have: gameplay context, narration script, visual cues, timestamps
+- Include: mechanics explanations, strategy tips, Easter eggs, lore connections
+- Difficulty progression markers
+- Community engagement prompts (comments, polls, challenges)
+
+Character roles (if applicable):
+- Player/Guide: Primary narrator and guide
+- Game Characters: NPCs, bosses, companions referenced
+- Community Voice: Viewer questions, comments integration
+- Expert Guest (optional): Pro player, developer, lore expert
+
+Output format: Structured JSON matching GeneratedStorySpec schema

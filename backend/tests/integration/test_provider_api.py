@@ -196,11 +196,16 @@ class TestProviderEndpointsNoProviders:
 
     @pytest.fixture
     def client(self, mock_settings, mock_registry):
-        """Create test client."""
-        with patch('app.core.config.get_settings', return_value=mock_settings), \
-             patch('app.providers.registry.get_provider_registry', return_value=mock_registry):
+        """Create test client with overridden dependency."""
+        from app.providers.registry import get_provider_registry as get_registry_func
+        
+        with patch('app.core.config.get_settings', return_value=mock_settings):
             app = create_app()
-            return TestClient(app)
+            # Override the FastAPI dependency properly
+            app.dependency_overrides[get_registry_func] = lambda: mock_registry
+            client = TestClient(app)
+            yield client
+            app.dependency_overrides.clear()
 
     def test_list_evaluation_providers_empty(self, client):
         """Test listing providers when none configured."""

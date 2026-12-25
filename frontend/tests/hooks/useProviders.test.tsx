@@ -14,7 +14,7 @@ const mockProvidersResponse = {
       supports_structured_output: true,
       supports_streaming: true,
       cost_per_1m_input_usd: 0.15,
-      cost_per_1m_output_usd: 0.60,
+      cost_per_1m_output_usd: 0.6,
       rate_limit_rpm: 1000,
       rate_limit_tpm: 4000000,
       data_retention: '30 days',
@@ -29,7 +29,7 @@ const mockProvidersResponse = {
       supports_structured_output: true,
       supports_streaming: true,
       cost_per_1m_input_usd: 0.15,
-      cost_per_1m_output_usd: 0.60,
+      cost_per_1m_output_usd: 0.6,
       rate_limit_rpm: 500,
       rate_limit_tpm: 2000000,
       data_retention: '30 days',
@@ -172,7 +172,9 @@ jest.mock('@/lib/hooks/useProviders', () => {
       fetchStatus: 'idle',
     })),
     useUpdateUserPreferences: jest.fn(() => ({
-      mutateAsync: jest.fn().mockResolvedValue({ default_evaluation_provider: 'gemini-4-hydrogen' }),
+      mutateAsync: jest
+        .fn()
+        .mockResolvedValue({ default_evaluation_provider: 'gemini-4-hydrogen' }),
       isPending: false,
       isSuccess: true,
       isError: false,
@@ -190,11 +192,11 @@ jest.mock('@/lib/hooks/useProviders', () => {
 });
 
 // Import the mocked hooks
-import { 
-  useProviders, 
-  useProviderHealth, 
-  useProvidersWithMeta, 
-  useUpdateUserPreferences 
+import {
+  useProviders,
+  useProviderHealth,
+  useProvidersWithMeta,
+  useUpdateUserPreferences,
 } from '@/lib/hooks/useProviders';
 
 const createWrapper = () => {
@@ -213,14 +215,14 @@ describe('useProviders', () => {
 
   test('fetches providers and returns data', async () => {
     const { result } = renderHook(() => useProviders(), { wrapper: createWrapper() });
-    
+
     console.log('Result current:', {
       isLoading: result.current.isLoading,
       isSuccess: result.current.isSuccess,
       isError: result.current.isError,
-      data: result.current.data
+      data: result.current.data,
     });
-    
+
     expect(result.current.isSuccess).toBe(true);
     expect(result.current.data).toEqual(mockProvidersResponse);
   });
@@ -239,7 +241,7 @@ describe('useProviderHealth', () => {
 
   test('fetches health and returns data', async () => {
     const { result } = renderHook(() => useProviderHealth(), { wrapper: createWrapper() });
-    
+
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(mockHealthResponse);
   });
@@ -252,24 +254,24 @@ describe('useProvidersWithMeta', () => {
 
   test('combines providers with health and preferences', async () => {
     const { result } = renderHook(() => useProvidersWithMeta(), { wrapper: createWrapper() });
-    
+
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    
+
     const providers = result.current.providers;
     expect(providers).toHaveLength(2);
-    
+
     // Check first provider (gemini-4-hydrogen) has healthy=true
-    const gemini = providers?.find(p => p.model_id === 'gemini-4-hydrogen');
+    const gemini = providers?.find((p) => p.model_id === 'gemini-4-hydrogen');
     expect(gemini?.health).toBe('healthy');
     expect(gemini?.source).toBe('google_ai_studio');
     expect(gemini?.isDefault).toBe(false);
-    
+
     // Check second provider (gpt-4o-mini) has healthy=false -> unavailable
-    const gpt = providers?.find(p => p.model_id === 'gpt-4o-mini');
+    const gpt = providers?.find((p) => p.model_id === 'gpt-4o-mini');
     expect(gpt?.health).toBe('unavailable');
     expect(gpt?.source).toBe('openai_direct');
     expect(gpt?.isDefault).toBe(true);
-    
+
     // Check defaultProviderId
     expect(result.current.defaultProviderId).toBe('gpt-4o-mini');
   });
@@ -288,13 +290,13 @@ describe('useProvidersWithMeta', () => {
       status: 'success',
       fetchStatus: 'idle',
     }));
-    
+
     const { result } = renderHook(() => useProvidersWithMeta(), { wrapper: createWrapper() });
-    
+
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    
+
     const providers = result.current.providers;
-    const gemini = providers?.find(p => p.model_id === 'gemini-4-hydrogen');
+    const gemini = providers?.find((p) => p.model_id === 'gemini-4-hydrogen');
     expect(gemini?.health).toBe('unknown');
   });
 
@@ -312,13 +314,13 @@ describe('useProvidersWithMeta', () => {
       status: 'success',
       fetchStatus: 'idle',
     }));
-    
+
     const { result } = renderHook(() => useProvidersWithMeta(), { wrapper: createWrapper() });
-    
+
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    
+
     const providers = result.current.providers;
-    const gpt = providers?.find(p => p.model_id === 'gpt-4o-mini');
+    const gpt = providers?.find((p) => p.model_id === 'gpt-4o-mini');
     expect(gpt?.isDefault).toBe(false);
     expect(result.current.defaultProviderId).toBeNull();
   });
@@ -330,8 +332,10 @@ describe('useUpdateUserPreferences', () => {
   });
 
   test('calls API with correct payload', async () => {
-    const mockMutateAsync = jest.fn().mockResolvedValue({ default_evaluation_provider: 'gemini-4-hydrogen' });
-    
+    const mockMutateAsync = jest
+      .fn()
+      .mockResolvedValue({ default_evaluation_provider: 'gemini-4-hydrogen' });
+
     (useUpdateUserPreferences as jest.Mock).mockImplementationOnce(() => ({
       mutateAsync: mockMutateAsync,
       isPending: false,
@@ -341,20 +345,22 @@ describe('useUpdateUserPreferences', () => {
       reset: jest.fn(),
       status: 'success',
     }));
-    
+
     const { result } = renderHook(() => useUpdateUserPreferences(), { wrapper: createWrapper() });
-    
+
     await act(async () => {
       await result.current.mutateAsync({ default_evaluation_provider: 'gemini-4-hydrogen' });
     });
-    
-    expect(mockMutateAsync).toHaveBeenCalledWith({ default_evaluation_provider: 'gemini-4-hydrogen' });
+
+    expect(mockMutateAsync).toHaveBeenCalledWith({
+      default_evaluation_provider: 'gemini-4-hydrogen',
+    });
   });
 
   test('handles API error', async () => {
     const error = new Error('Update failed');
     const mockMutateAsync = jest.fn().mockRejectedValue(error);
-    
+
     (useUpdateUserPreferences as jest.Mock).mockImplementationOnce(() => ({
       mutateAsync: mockMutateAsync,
       isPending: false,
@@ -364,9 +370,9 @@ describe('useUpdateUserPreferences', () => {
       reset: jest.fn(),
       status: 'error',
     }));
-    
+
     const { result } = renderHook(() => useUpdateUserPreferences(), { wrapper: createWrapper() });
-    
+
     let caughtError: Error | null = null;
     await act(async () => {
       try {
@@ -375,7 +381,7 @@ describe('useUpdateUserPreferences', () => {
         caughtError = e as Error;
       }
     });
-    
+
     expect(caughtError).not.toBeNull();
     expect(result.current.isError).toBe(true);
   });

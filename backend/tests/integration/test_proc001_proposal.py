@@ -17,11 +17,11 @@ class TestCandidateProposer:
     
     @pytest.fixture
     def proposer(self):
-        """Create proposer with default talking_head profile."""
+        """Create proposer with default podcast_interview profile."""
         return CandidateProposer(
-            content_profile="talking_head",
-            min_duration_ms=5000,
-            max_duration_ms=120000,
+            content_profile="podcast_interview",
+            min_duration_ms=15000,
+            max_duration_ms=180000,
             max_candidates=5,
         )
     
@@ -188,10 +188,11 @@ class TestCandidateProposer:
     
     def test_align_to_scenes(self, proposer, sample_scenes):
         """Test alignment to scene boundaries with tolerance."""
+        # Use windows with sufficient duration for podcast_interview (min 15000ms)
         windows = [
-            (1000, 11000, "Test window 1"),  # Near scene 1 start (0)
-            (11500, 22000, "Test window 2"),  # Near scene 2 start (12000)
-            (24500, 35000, "Test window 3"),  # Near scene 3 start (25000)
+            (1000, 20000, "Test window 1"),   # Near scene 1 start (0), duration 19000ms
+            (11500, 30000, "Test window 2"),  # Near scene 2 start (12000), duration 18500ms
+            (24500, 40000, "Test window 3"),  # Near scene 3 start (25000), duration 15500ms
         ]
         
         aligned = proposer._align_to_scenes(windows, sample_scenes, source_duration_ms=40000)
@@ -280,8 +281,8 @@ class TestCandidateProposer:
         assert len(deduped) == 1
         assert deduped[0][2] == "Longer"
     
-    def test_assign_categories_talking_head(self, proposer, sample_segments):
-        """Test category assignment for talking_head profile."""
+    def test_assign_categories_podcast_interview(self, proposer, sample_segments):
+        """Test category assignment for podcast_interview profile."""
         windows = [
             (0, 10000, "Window 1"),
             (10000, 20000, "Window 2"),
@@ -292,51 +293,56 @@ class TestCandidateProposer:
         proposals = proposer._assign_categories(windows, sample_segments)
         
         categories = [p.category for p in proposals]
-        # talking_head categories: insight, story, how_to, opinion
-        expected = ["insight", "story", "how_to", "opinion"]
-        assert categories == expected
+        # podcast_interview categories: transcript_window
+        expected = ["transcript_window"]
+        # Round-robin with single category
+        assert categories == expected * 4
     
-    def test_assign_categories_interview(self):
-        """Test category assignment for interview profile."""
+    def test_assign_categories_educational_technical(self):
+        """Test category assignment for educational_technical profile."""
         proposer = CandidateProposer(
-            content_profile="interview",
-            min_duration_ms=5000,
-            max_duration_ms=120000,
+            content_profile="educational_technical",
+            min_duration_ms=15000,
+            max_duration_ms=180000,
         )
         
         windows = [
-            (0, 10000, "Window 1"),
-            (10000, 20000, "Window 2"),
-            (20000, 30000, "Window 3"),
-            (30000, 40000, "Window 4"),
+            (0, 20000, "Window 1"),
+            (20000, 40000, "Window 2"),
+            (40000, 60000, "Window 3"),
+            (60000, 80000, "Window 4"),
         ]
         
         proposals = proposer._assign_categories(windows, [])
         
         categories = [p.category for p in proposals]
-        expected = ["insight", "story", "answer", "reaction"]
-        assert categories == expected
+        # educational_technical categories: transcript_window
+        expected = ["transcript_window"]
+        # Round-robin with single category
+        assert categories == expected * 4
     
-    def test_assign_categories_vlog(self):
-        """Test category assignment for vlog profile."""
+    def test_assign_categories_entertainment_funny(self):
+        """Test category assignment for entertainment_funny profile."""
         proposer = CandidateProposer(
-            content_profile="vlog",
-            min_duration_ms=5000,
+            content_profile="entertainment_funny",
+            min_duration_ms=10000,
             max_duration_ms=120000,
         )
         
         windows = [
-            (0, 10000, "Window 1"),
-            (10000, 20000, "Window 2"),
-            (20000, 30000, "Window 3"),
-            (30000, 40000, "Window 4"),
+            (0, 15000, "Window 1"),
+            (15000, 30000, "Window 2"),
+            (30000, 45000, "Window 3"),
+            (45000, 60000, "Window 4"),
         ]
         
         proposals = proposer._assign_categories(windows, [])
         
         categories = [p.category for p in proposals]
-        expected = ["story", "transition", "highlight", "reflection"]
-        assert categories == expected
+        # entertainment_funny categories: transcript_window
+        expected = ["transcript_window"]
+        # Round-robin with single category
+        assert categories == expected * 4
     
     def test_assign_categories_gaming(self):
         """Test category assignment for gaming profile."""
@@ -356,8 +362,10 @@ class TestCandidateProposer:
         proposals = proposer._assign_categories(windows, [])
         
         categories = [p.category for p in proposals]
-        expected = ["highlight", "reaction", "skill", "funny"]
-        assert categories == expected
+        # gaming categories: transcript_window
+        expected = ["transcript_window"]
+        # Round-robin with single category
+        assert categories == expected * 4
     
     @pytest.mark.asyncio
     async def test_propose_full_pipeline(
@@ -500,13 +508,15 @@ class TestCandidateProposer:
                 confidence=0.9,
             ))
         
-        profiles = ["talking_head", "interview", "vlog", "gaming"]
+        profiles = ["podcast_interview", "educational_technical", "entertainment_funny", "gaming"]
         
         for profile in profiles:
+            # Use profile-specific min/max durations from frozen contract
+            from app.services.candidate_proposer import MIN_WINDOW_MS, MAX_WINDOW_MS
             proposer = CandidateProposer(
                 content_profile=profile,
-                min_duration_ms=5000,
-                max_duration_ms=120000,
+                min_duration_ms=MIN_WINDOW_MS[profile],
+                max_duration_ms=MAX_WINDOW_MS[profile],
             )
             candidates = proposer.propose(
                 transcript=sample_transcript,
@@ -629,24 +639,24 @@ class TestCandidateProposer:
     def test_factory_function(self):
         """Test factory function creates proposer with correct defaults."""
         proposer = create_candidate_proposer(
-            content_profile="talking_head",
-            min_duration_ms=10000,
-            max_duration_ms=60000,
+            content_profile="podcast_interview",
+            min_duration_ms=15000,
+            max_duration_ms=180000,
             max_candidates=3,
         )
         
-        assert proposer.content_profile == "talking_head"
-        assert proposer.min_duration_ms == 10000
-        assert proposer.max_duration_ms == 60000
+        assert proposer.content_profile == "podcast_interview"
+        assert proposer.min_duration_ms == 15000
+        assert proposer.max_duration_ms == 180000
         assert proposer.max_candidates == 3
     
     def test_factory_function_defaults(self):
         """Test factory function uses profile defaults when not specified."""
-        proposer = create_candidate_proposer(content_profile="vlog")
+        proposer = create_candidate_proposer(content_profile="entertainment_funny")
         
-        assert proposer.content_profile == "vlog"
-        assert proposer.min_duration_ms == 10000  # vlog default
-        assert proposer.max_duration_ms == 120000  # vlog default
+        assert proposer.content_profile == "entertainment_funny"
+        assert proposer.min_duration_ms == 10000  # entertainment_funny default
+        assert proposer.max_duration_ms == 120000  # entertainment_funny default
         assert proposer.max_candidates is None
     
     def test_invalid_profile_raises_error(self):

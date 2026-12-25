@@ -11,7 +11,7 @@ const mockProvider: ProviderWithMeta = {
   supports_structured_output: true,
   supports_streaming: true,
   cost_per_1m_input_usd: 0.15,
-  cost_per_1m_output_usd: 0.60,
+  cost_per_1m_output_usd: 0.6,
   rate_limit_rpm: 1000,
   rate_limit_tpm: 4000000,
   data_retention: '30 days',
@@ -54,12 +54,24 @@ describe('ProviderCard', () => {
 
   test('shows zero retention badge when available', () => {
     const providerWithZeroRetention = { ...mockProvider, zero_retention_available: true };
-    render(<ProviderCard provider={providerWithZeroRetention} selectedProviderId={null} onSelect={jest.fn()} />);
+    render(
+      <ProviderCard
+        provider={providerWithZeroRetention}
+        selectedProviderId={null}
+        onSelect={jest.fn()}
+      />
+    );
     expect(screen.getByText('Zero Retention')).toBeInTheDocument();
   });
 
   test('applies selected styling when provider is selected', () => {
-    const { container } = render(<ProviderCard provider={mockProvider} selectedProviderId="gemini-4-hydrogen" onSelect={jest.fn()} />);
+    const { container } = render(
+      <ProviderCard
+        provider={mockProvider}
+        selectedProviderId="gemini-4-hydrogen"
+        onSelect={jest.fn()}
+      />
+    );
     const card = container.firstChild as HTMLElement;
     expect(card).toHaveAttribute('class', expect.stringContaining('border-brand-500'));
     expect(card).toHaveAttribute('class', expect.stringContaining('bg-brand-50/50'));
@@ -75,7 +87,14 @@ describe('ProviderCard', () => {
 
   test('does not call onSelect when disabled', () => {
     const onSelect = jest.fn();
-    render(<ProviderCard provider={mockProvider} selectedProviderId={null} onSelect={onSelect} disabled />);
+    render(
+      <ProviderCard
+        provider={mockProvider}
+        selectedProviderId={null}
+        onSelect={onSelect}
+        disabled
+      />
+    );
     fireEvent.click(screen.getByText('Gemini 4 Hydrogen').closest('div[role="radio"]')!);
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -83,7 +102,9 @@ describe('ProviderCard', () => {
   test('does not call onSelect when health is not healthy', () => {
     const onSelect = jest.fn();
     const unhealthyProvider = { ...mockProvider, health: 'unavailable' as const };
-    render(<ProviderCard provider={unhealthyProvider} selectedProviderId={null} onSelect={onSelect} />);
+    render(
+      <ProviderCard provider={unhealthyProvider} selectedProviderId={null} onSelect={onSelect} />
+    );
     fireEvent.click(screen.getByText('Gemini 4 Hydrogen').closest('div[role="radio"]')!);
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -100,12 +121,25 @@ describe('ProviderCard', () => {
   });
 
   test('applies opacity when cannot select (unhealthy or disabled)', () => {
-    const { container, rerender } = render(<ProviderCard provider={mockProvider} selectedProviderId={null} onSelect={jest.fn()} disabled />);
+    const { container, rerender } = render(
+      <ProviderCard
+        provider={mockProvider}
+        selectedProviderId={null}
+        onSelect={jest.fn()}
+        disabled
+      />
+    );
     const card = container.firstChild as HTMLElement;
     expect(card).toHaveAttribute('class', expect.stringContaining('opacity-60'));
     expect(card).toHaveAttribute('class', expect.stringContaining('cursor-not-allowed'));
 
-    rerender(<ProviderCard provider={{ ...mockProvider, health: 'unavailable' }} selectedProviderId={null} onSelect={jest.fn()} />);
+    rerender(
+      <ProviderCard
+        provider={{ ...mockProvider, health: 'unavailable' }}
+        selectedProviderId={null}
+        onSelect={jest.fn()}
+      />
+    );
     const card2 = container.firstChild as HTMLElement;
     expect(card2).toHaveAttribute('class', expect.stringContaining('opacity-60'));
     expect(card2).toHaveAttribute('class', expect.stringContaining('cursor-not-allowed'));
@@ -113,7 +147,9 @@ describe('ProviderCard', () => {
 
   test('shows degraded health correctly', () => {
     const degradedProvider = { ...mockProvider, health: 'degraded' as const };
-    render(<ProviderCard provider={degradedProvider} selectedProviderId={null} onSelect={jest.fn()} />);
+    render(
+      <ProviderCard provider={degradedProvider} selectedProviderId={null} onSelect={jest.fn()} />
+    );
     expect(screen.getByRole('status', { name: 'Provider health: Degraded' })).toBeInTheDocument();
   });
 });

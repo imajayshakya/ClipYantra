@@ -11,7 +11,9 @@ describe('HealthIndicator', () => {
 
   test.each(statuses)('renders %s status with correct label and icon', (status) => {
     render(<HealthIndicator status={status} showLabel />);
-    const indicator = screen.getByRole('status', { name: `Provider health: ${status.charAt(0).toUpperCase() + status.slice(1)}` });
+    const indicator = screen.getByRole('status', {
+      name: `Provider health: ${status.charAt(0).toUpperCase() + status.slice(1)}`,
+    });
     expect(indicator).toHaveTextContent(status.charAt(0).toUpperCase() + status.slice(1));
     expect(indicator).toBeInTheDocument();
   });
@@ -31,15 +33,27 @@ describe('HealthIndicator', () => {
 
   test('uses correct color classes for each status', () => {
     const { rerender } = render(<HealthIndicator status="healthy" />);
-    expect(screen.getByRole('status')).toHaveAttribute('class', expect.stringContaining('bg-emerald-100'));
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'class',
+      expect.stringContaining('bg-emerald-100')
+    );
 
     rerender(<HealthIndicator status="degraded" />);
-    expect(screen.getByRole('status')).toHaveAttribute('class', expect.stringContaining('bg-amber-100'));
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'class',
+      expect.stringContaining('bg-amber-100')
+    );
 
     rerender(<HealthIndicator status="unavailable" />);
-    expect(screen.getByRole('status')).toHaveAttribute('class', expect.stringContaining('bg-red-100'));
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'class',
+      expect.stringContaining('bg-red-100')
+    );
 
     rerender(<HealthIndicator status="unknown" />);
-    expect(screen.getByRole('status')).toHaveAttribute('class', expect.stringContaining('bg-surface-200'));
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'class',
+      expect.stringContaining('bg-surface-200')
+    );
   });
 });

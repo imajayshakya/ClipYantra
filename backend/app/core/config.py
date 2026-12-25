@@ -147,6 +147,21 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None  # For evaluation (different from whisper)
     openai_model_id: str = "gpt-4o-mini"
     default_eval_provider: str = "gemini-4-hydrogen"
+    default_story_generation_provider: str = "gemini-4-hydrogen"
+
+    # NVIDIA API Catalog (PROC-001-AI-EVAL) - distinct from NVIDIA_NIM_* (transcription)
+    nvidia_api_catalog_api_key: str | None = None
+    nvidia_api_catalog_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_api_catalog_model_id: str = "nvidia/nemotron-nano-12b-v2-vl"
+    nvidia_api_catalog_timeout_seconds: int = 60
+    nvidia_api_catalog_max_retries: int = 3
+
+    # Custom Provider Integration (PROC-001-CUSTOM) - user-configured OpenAI-compatible endpoint
+    custom_api_key: str | None = None
+    custom_api_endpoint: str = "https://api.openai.com/v1"
+    custom_model_id: str = "custom-model"
+    custom_api_timeout_seconds: int = 60
+    custom_api_max_retries: int = 3
 
     # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
     # Azure OpenAI
@@ -158,6 +173,47 @@ class Settings(BaseSettings):
     google_cloud_project: str | None = None
     google_cloud_location: str = "us-central1"
     google_application_credentials: str | None = None  # Path to service account JSON
+
+    # AI-STORY-STUDIO-FOUNDATION-v1: Story Generation
+    story_generation_default_provider: str = "gemini-4-hydrogen"
+    story_generation_default_model: str = "gemini-4-hydrogen"
+    story_generation_max_tokens: int = 8192
+    story_generation_temperature: float = 0.7
+    story_generation_top_p: float = 0.9
+    story_generation_timeout_seconds: int = 120
+    story_generation_max_retries: int = 3
+
+    # CLIP-STUDIO-001: Editor Configuration
+    editor_autosave_interval_seconds: int = Field(
+        default=5,
+        ge=1,
+        le=60,
+        description="Autosave debounce interval in seconds",
+    )
+    editor_max_versions: int = Field(
+        default=100,
+        ge=10,
+        le=1000,
+        description="Maximum versions to retain per draft",
+    )
+    editor_undo_stack_size: int = Field(
+        default=50,
+        ge=10,
+        le=200,
+        description="Maximum undo/redo stack size",
+    )
+    editor_timeline_max_tracks: int = Field(
+        default=20,
+        ge=1,
+        le=50,
+        description="Maximum tracks per timeline",
+    )
+    editor_timeline_max_clips_per_track: int = Field(
+        default=500,
+        ge=10,
+        le=5000,
+        description="Maximum clips per track",
+    )
 
     # Audio Extraction
     audio_sample_rate: int = 16000
@@ -217,9 +273,54 @@ class Settings(BaseSettings):
     log_format: str = "json"
     log_file: str | None = None
 
-    # Monitoring
+    # Monitoring (MON-001)
     sentry_dsn: str | None = None
     prometheus_metrics_enabled: bool = True
+    metrics_endpoint_path: str = Field(
+        default="/api/v1/metrics",
+        description="Path for Prometheus metrics exposition",
+    )
+    health_endpoint_path: str = Field(
+        default="/api/v1/health",
+        description="Path for combined liveness + readiness health check",
+    )
+    alert_evaluation_interval_seconds: int = Field(
+        default=60,
+        ge=10,
+        description="Interval in seconds between alert rule evaluations",
+    )
+    alert_error_rate_threshold_percent: float = Field(
+        default=5.0,
+        ge=0,
+        description="Error rate threshold percentage over 5 minutes (critical)",
+    )
+    alert_queue_backlog_threshold: int = Field(
+        default=100,
+        ge=0,
+        description="Celery queue depth threshold (warning)",
+    )
+    alert_failed_job_rate_threshold_percent: float = Field(
+        default=10.0,
+        ge=0,
+        description="Failed job rate threshold percentage over 15 minutes (critical)",
+    )
+    alert_storage_usage_threshold_percent: float = Field(
+        default=85.0,
+        ge=0,
+        le=100,
+        description="Storage usage threshold percentage of capacity (warning)",
+    )
+    alert_db_pool_exhaustion_threshold_percent: float = Field(
+        default=90.0,
+        ge=0,
+        le=100,
+        description="DB connection pool usage threshold percentage (critical)",
+    )
+    alert_provider_outage_minutes: int = Field(
+        default=5,
+        ge=1,
+        description="Minutes of provider unreachability before outage alert (critical)",
+    )
 
     # Property aliases for uppercase access (backward compatibility)
     @property
@@ -402,6 +503,42 @@ class Settings(BaseSettings):
     def PROMETHEUS_METRICS_ENABLED(self) -> bool:
         return self.prometheus_metrics_enabled
 
+    @property
+    def METRICS_ENDPOINT_PATH(self) -> str:
+        return self.metrics_endpoint_path
+
+    @property
+    def HEALTH_ENDPOINT_PATH(self) -> str:
+        return self.health_endpoint_path
+
+    @property
+    def ALERT_EVALUATION_INTERVAL_SECONDS(self) -> int:
+        return self.alert_evaluation_interval_seconds
+
+    @property
+    def ALERT_ERROR_RATE_THRESHOLD_PERCENT(self) -> float:
+        return self.alert_error_rate_threshold_percent
+
+    @property
+    def ALERT_QUEUE_BACKLOG_THRESHOLD(self) -> int:
+        return self.alert_queue_backlog_threshold
+
+    @property
+    def ALERT_FAILED_JOB_RATE_THRESHOLD_PERCENT(self) -> float:
+        return self.alert_failed_job_rate_threshold_percent
+
+    @property
+    def ALERT_STORAGE_USAGE_THRESHOLD_PERCENT(self) -> float:
+        return self.alert_storage_usage_threshold_percent
+
+    @property
+    def ALERT_DB_POOL_EXHAUSTION_THRESHOLD_PERCENT(self) -> float:
+        return self.alert_db_pool_exhaustion_threshold_percent
+
+    @property
+    def ALERT_PROVIDER_OUTAGE_MINUTES(self) -> int:
+        return self.alert_provider_outage_minutes
+
     # Transcription properties (ING-003)
     @property
     def TRANSCRIPTION_ROUTING_POLICY(self) -> str:
@@ -526,6 +663,52 @@ class Settings(BaseSettings):
     def DEFAULT_EVAL_PROVIDER(self) -> str:
         return self.default_eval_provider
 
+    @property
+    def DEFAULT_STORY_GENERATION_PROVIDER(self) -> str:
+        return self.story_generation_default_provider
+
+    # NVIDIA API Catalog (PROC-001-AI-EVAL)
+    @property
+    def NVIDIA_API_CATALOG_API_KEY(self) -> str | None:
+        return self.nvidia_api_catalog_api_key
+
+    @property
+    def NVIDIA_API_CATALOG_BASE_URL(self) -> str:
+        return self.nvidia_api_catalog_base_url
+
+    @property
+    def NVIDIA_API_CATALOG_MODEL_ID(self) -> str:
+        return self.nvidia_api_catalog_model_id
+
+    @property
+    def NVIDIA_API_CATALOG_TIMEOUT_SECONDS(self) -> int:
+        return self.nvidia_api_catalog_timeout_seconds
+
+    @property
+    def NVIDIA_API_CATALOG_MAX_RETRIES(self) -> int:
+        return self.nvidia_api_catalog_max_retries
+
+    # Custom Provider Integration (PROC-001-CUSTOM)
+    @property
+    def CUSTOM_API_KEY(self) -> str | None:
+        return self.custom_api_key
+
+    @property
+    def CUSTOM_API_ENDPOINT(self) -> str:
+        return self.custom_api_endpoint
+
+    @property
+    def CUSTOM_MODEL_ID(self) -> str:
+        return self.custom_model_id
+
+    @property
+    def CUSTOM_API_TIMEOUT_SECONDS(self) -> int:
+        return self.custom_api_timeout_seconds
+
+    @property
+    def CUSTOM_API_MAX_RETRIES(self) -> int:
+        return self.custom_api_max_retries
+
     # Multi-Source Provider Evaluation (PROC-001-LIVE-02)
     @property
     def AZURE_OPENAI_ENDPOINT(self) -> str | None:
@@ -554,6 +737,56 @@ class Settings(BaseSettings):
     @property
     def GOOGLE_APPLICATION_CREDENTIALS(self) -> str | None:
         return self.google_application_credentials
+
+    # AI-STORY-STUDIO-FOUNDATION-v1: Story Generation
+    @property
+    def STORY_GENERATION_DEFAULT_PROVIDER(self) -> str:
+        return self.story_generation_default_provider
+
+    @property
+    def STORY_GENERATION_DEFAULT_MODEL(self) -> str:
+        return self.story_generation_default_model
+
+    @property
+    def STORY_GENERATION_MAX_TOKENS(self) -> int:
+        return self.story_generation_max_tokens
+
+    @property
+    def STORY_GENERATION_TEMPERATURE(self) -> float:
+        return self.story_generation_temperature
+
+    @property
+    def STORY_GENERATION_TOP_P(self) -> float:
+        return self.story_generation_top_p
+
+    @property
+    def STORY_GENERATION_TIMEOUT_SECONDS(self) -> int:
+        return self.story_generation_timeout_seconds
+
+    @property
+    def STORY_GENERATION_MAX_RETRIES(self) -> int:
+        return self.story_generation_max_retries
+
+    # CLIP-STUDIO-001: Editor Configuration
+    @property
+    def EDITOR_AUTOSAVE_INTERVAL_SECONDS(self) -> int:
+        return self.editor_autosave_interval_seconds
+
+    @property
+    def EDITOR_MAX_VERSIONS(self) -> int:
+        return self.editor_max_versions
+
+    @property
+    def EDITOR_UNDO_STACK_SIZE(self) -> int:
+        return self.editor_undo_stack_size
+
+    @property
+    def EDITOR_TIMELINE_MAX_TRACKS(self) -> int:
+        return self.editor_timeline_max_tracks
+
+    @property
+    def EDITOR_TIMELINE_MAX_CLIPS_PER_TRACK(self) -> int:
+        return self.editor_timeline_max_clips_per_track
 
     @property
     def ENVIRONMENT(self) -> str:

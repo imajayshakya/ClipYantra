@@ -1,490 +1,179 @@
-# ClipYantra — AI AutoClip Studio
+# ClipYantra — Complete Product, Design & Copilot Starter Kit
+
+> **Product:** ClipYantra (AI AutoClip Studio)
+> **Status:** Contract and design baselines approved. Placeholder scaffold is authorized by `APPROVE SCAFFOLD v1`; implementation slices remain blocked on slice approval.
+> **Purpose:** Start a new or existing ClipYantra repository with a complete product/engineering plan, a design-first workflow, reusable Copilot skills, specialist agents and sequential approval-gated prompts.
+
+## What is included
 
-<p align="center">
-<strong>One Video. Endless Possibilities.</strong>
-</p>
-
-<p align="center">
-Transform long videos into engaging Shorts, Reels, and social media content — powered by AI.
-</p>
-
-<p align="center">
-<img src="https://img.shields.io/badge/AI-Powered-8B5CF6" />
-<img src="https://img.shields.io/badge/Video-Automation-0EA5E9" />
-<img src="https://img.shields.io/badge/AI%20Engine-Multi--Model-76B900" />
-<img src="https://img.shields.io/badge/Status-In%20Development-orange" />
-</p>
-
----
-
-## What is ClipYantra?
-
-**ClipYantra is an AI-powered video repurposing and social media automation platform that transforms long-form videos into multiple engaging, ready-to-publish short videos.**
-
-Whether you have a podcast, interview, educational video, gaming stream, webinar, or entertainment video, ClipYantra intelligently analyses your content, discovers its most interesting moments, and turns them into professionally edited short-form videos.
-
-Instead of spending hours watching videos, finding highlights, editing clips, creating captions, and publishing individually, ClipYantra brings the entire content creation workflow into one intelligent studio.
-
-From discovering the best moments to publishing content across multiple platforms, ClipYantra helps creators produce more content with less manual effort.
-
-**Create more. Edit smarter. Publish everywhere.**
-
----
-
-## Why ClipYantra?
-
-Creating short-form content consistently requires considerable time and effort.
-
-Traditional workflow:
-
-- Watch hours of video to find interesting moments.
-- Manually identify the best highlights.
-- Cut and resize individual clips.
-- Add captions and subtitles.
-- Adjust framing and layouts.
-- Create titles, descriptions and hashtags.
-- Export videos for different platforms.
-- Schedule and publish every video.
-- Track performance across multiple accounts.
-
-ClipYantra aims to automate these repetitive tasks using AI, intelligent video analysis, and automated media processing.
-
----
-
-## Key Features
-
-### 1. AI-Powered Smart Clipping
-
-<details>
-<summary><strong>Discover the best moments automatically</strong></summary>
-
-ClipYantra analyses long-form videos to identify moments that have potential for short-form content.
-
-Features include:
-
-- AI-powered highlight detection.
-- Context-aware moment identification.
-- Interesting conversation detection.
-- Emotional and reaction-based moment detection.
-- Audio intensity and speech analysis.
-- Scene-change detection.
-- Speaker activity analysis.
-- Gaming highlight identification.
-- Hook and engagement potential scoring.
-- Automatic clip start and end suggestions.
-- Ranked clip recommendations.
-
-Rather than randomly splitting videos, ClipYantra aims to understand the context and meaning of each segment before recommending it.
-
-</details>
-
-### 2. Multi-Model AI Intelligence
-
-<details>
-<summary><strong>Choose the right AI model for every task</strong></summary>
-
-ClipYantra is designed around a hybrid AI architecture combining hosted AI services and locally running models.
-
-Supported AI ecosystem:
-
-- NVIDIA Nemotron and NVIDIA NIM.
-- NVIDIA API Catalog.
-- Google Gemini.
-- OpenAI GPT.
-- Anthropic Claude.
-- Groq.
-- Deepgram.
-- WhisperX.
-- Ollama and Qwen.
-
-Different models can be used for transcription, video understanding, content analysis, clip ranking, caption generation, and other tasks according to their verified capabilities.
-
-Users can configure AI processing preferences, including local-first, balanced, and cloud-first approaches.
-
-</details>
-
-### 3. Smart Video Reframing
-
-<details>
-<summary><strong>Automatically convert landscape videos into vertical videos</strong></summary>
-
-Transform traditional landscape videos into vertical short-form content.
-
-Features:
-
-- Automatic 9:16 conversion.
-- Intelligent subject positioning.
-- Face detection and tracking.
-- Speaker-aware framing.
-- Dynamic crop adjustment.
-- Split-screen layouts.
-- Podcast speaker layouts.
-- Gaming and facecam layouts.
-- Background blur and fill.
-- Multiple export aspect ratios.
-
-Keep important subjects visible without manually adjusting every frame.
-
-</details>
-
-### 4. AI Captions and Subtitles
-
-<details>
-<summary><strong>Create engaging, synchronized captions</strong></summary>
-
-Automatically generate professional captions for every clip.
-
-Features:
-
-- Speech-to-text transcription.
-- Word-level timestamps.
-- Animated karaoke captions.
-- Highlighted keywords.
-- Multiple caption styles.
-- Custom fonts and colors.
-- Subtitle positioning.
-- Multilingual transcription and translation.
-- SRT and VTT subtitle exports.
-- Editable captions.
-
-Create captions that match your content and visual identity.
-
-</details>
-
-### 5. Professional Video Editing Studio
-
-<details>
-<summary><strong>AI automation with complete creative control</strong></summary>
-
-ClipYantra is designed to combine automatic editing with manual creative control.
-
-Features:
-
-- Multi-track video timeline.
-- Clip trimming and splitting.
-- Caption editing.
-- Audio and music tracks.
-- Video positioning and resizing.
-- Background and layout customization.
-- Transitions and visual effects.
-- Intro and outro templates.
-- AI-assisted editing.
-- Undo and redo.
-- Editable project drafts.
-- Version history.
-
-AI does the repetitive work while creators retain control over the final result.
-
-</details>
-
-### 6. AI-Powered Content Generation
-
-<details>
-<summary><strong>Generate everything needed to publish a clip</strong></summary>
-
-Automatically create social-media-ready metadata.
-
-- Attention-grabbing titles.
-- Opening hooks.
-- Video descriptions.
-- Social media captions.
-- Relevant hashtags.
-- Keywords.
-- Calls to action.
-- Content summaries.
-- Platform-specific descriptions.
-- Thumbnail and cover suggestions.
-
-Content generation can use the actual video transcript and context rather than relying only on generic descriptions.
-
-</details>
-
-### 7. B-Roll and Visual Enhancement
-
-<details>
-<summary><strong>Make your videos more engaging</strong></summary>
-
-Enhance clips with supporting visual elements.
-
-- AI-generated B-roll suggestions.
-- Context-aware supporting footage.
-- Relevant stock media suggestions.
-- Background music.
-- Audio enhancement.
-- Visual overlays.
-- Highlight effects.
-- Branded intros and outros.
-
-Supporting footage should complement the original content without unnecessarily distracting viewers.
-
-</details>
-
-### 8. Automated Social Media Publishing
-
-<details>
-<summary><strong>Create once and distribute across multiple platforms</strong></summary>
-
-Manage your content distribution from one place.
-
-**Supported publishing destinations:**
-
-| Platform  | Content |
-| --------- | ------- |
-| Instagram | Reels   |
-| Facebook  | Reels   |
-| YouTube   | Shorts  |
-
-Features:
-
-- Connect social media accounts.
-- Generate platform-specific metadata.
-- Schedule posts.
-- Publish approved clips.
-- Manage publishing calendars.
-- Configure per-channel publishing rules.
-- Track publishing status.
-- Manage failed publishing attempts.
-- Maintain publishing history.
-
-Publishing is designed to use official platform APIs and their applicable account permissions.
-
-**Publishing modes:**
-
-- Manual: Review and publish every clip yourself.
-- Automatic: Publish according to configured policies.
-- Hybrid: Automatically publish selected categories while reviewing others.
-
-</details>
-
-### 9. Content Calendar and Campaign Management
-
-<details>
-<summary><strong>Plan your content consistently</strong></summary>
-
-Manage your upcoming social media content through a centralized workspace.
-
-- Visual publishing calendar.
-- Scheduled and published content.
-- Draft management.
-- Campaign organization.
-- Category-based content planning.
-- Publishing schedules.
-- Channel-specific calendars.
-- Content queue management.
-
-Turn one long-form video into a structured content distribution plan.
-
-</details>
-
-### 10. Live Clip Intelligence
-
-<details>
-<summary><strong>Discover interesting moments from live streams</strong></summary>
-
-An optional intelligence module designed for supported live-stream sources.
-
-Features:
-
-- Live-stream monitoring.
-- Audio spike detection.
-- Audience chat activity analysis.
-- Reaction spike detection.
-- Interesting moment identification.
-- Event-based clip candidates.
-- Gaming highlight detection.
-- Automatic clip candidate generation.
-
-Where supported and authorized, audience reactions and other live signals can help identify interesting moments.
-
-</details>
-
-### 11. Analytics and AI Learning
-
-<details>
-<summary><strong>Understand what works and improve future content</strong></summary>
-
-Analyze content performance across connected social accounts.
-
-Track available metrics:
-
-- Views.
-- Reach.
-- Likes.
-- Comments.
-- Shares.
-- Watch time.
-- Audience retention.
-- Engagement.
-- Publishing performance.
-
-Use historical results to improve:
-
-- Clip selection.
-- Opening hooks.
-- Clip duration.
-- Caption styles.
-- Content categories.
-- Publishing strategies.
-
-The objective is to make ClipYantra progressively better at recommending content that matches your audience.
-
-</details>
-
-### 12. Flexible Media Sources
-
-<details>
-<summary><strong>Bring videos from different sources</strong></summary>
-
-ClipYantra is designed to work with multiple authorized media sources.
-
-- Local video uploads.
-- Direct media URLs.
-- Azure Blob Storage.
-- Watched folders.
-- Supported platform imports.
-
-Original media is preserved, and generated clips are managed separately.
-
-</details>
-
----
-
-## Supported Content Categories
-
-ClipYantra is designed for different types of creators and content.
-
-| Category                | What ClipYantra can do                                                             |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| Podcasts & Interviews   | Find powerful conversations, guest highlights, memorable quotes and reactions      |
-| Educational & Technical | Extract valuable explanations, tutorials, concepts and learning moments            |
-| Gaming                  | Discover gameplay highlights, funny reactions, exciting events and facecam moments |
-| Entertainment & Funny   | Identify jokes, punchlines, entertaining moments and memorable reactions           |
-
----
-
-## How ClipYantra Works
-
-The entire process is designed to be simple.
-
-```text
-       ADD YOUR VIDEO
-              |
-              v
-      AI VIDEO ANALYSIS
-              |
-              v
-    DISCOVER BEST MOMENTS
-              |
-              v
-      RANK CLIP CANDIDATES
-              |
-              v
-     AUTOMATIC CLIP CREATION
-              |
-              v
-     CAPTIONS & SMART EDITING
-              |
-              v
-        REVIEW & REFINE
-              |
-              v
-      GENERATE POST CONTENT
-              |
-              v
-       SCHEDULE / PUBLISH
-              |
-              v
-      TRACK PERFORMANCE
-```
-
-**One long video can become multiple short-form content pieces, each ready for review and distribution.**
-
----
-
-## Who Is ClipYantra For?
-
-**Content Creators**
-
-Turn existing videos into more content without spending hours editing.
-
-**Podcasters**
-
-Convert every podcast episode into multiple engaging clips.
-
-**YouTubers**
-
-Repurpose long-form videos into Shorts to reach new audiences.
-
-**Educators and Trainers**
-
-Transform lessons, webinars, and tutorials into bite-sized educational videos.
-
-**Gamers and Streamers**
-
-Discover gameplay highlights, funny moments, and exciting reactions.
-
-**Digital Marketing Agencies**
-
-Manage video repurposing and publishing workflows for multiple content campaigns.
-
-**Businesses and Brands**
-
-Build a consistent short-form video presence across social media.
-
----
-
-## What Makes ClipYantra Different?
-
-| Capability      | ClipYantra's approach                                      |
-| --------------- | ---------------------------------------------------------- |
-| AI intelligence | Multiple AI providers instead of a single-model dependency |
-| Processing      | Hybrid local and cloud AI                                  |
-| Clip discovery  | Context, audio, visual and event-based analysis            |
-| Video editing   | Automated generation with manual creative control          |
-| Customization   | Configurable content profiles and editing styles           |
-| Publishing      | Integrated multi-platform publishing workflow              |
-| Automation      | End-to-end configurable content pipeline                   |
-| Learning        | Performance-informed content recommendations               |
-| Flexibility     | Multiple authorized video sources and storage options      |
-
----
-
-## Privacy and Content Ownership
-
-ClipYantra is designed with content ownership and user control in mind.
-
-- Process videos that you own or are authorized to use.
-- Preserve original media.
-- Keep storage private by default.
-- Protect connected account credentials.
-- Use secure authentication.
-- Allow users to control publishing policies.
-- Provide control over generated content and retention.
-- Use authorized APIs and supported integrations.
-
-Local processing options help users retain greater control over their media.
-
----
-
-## The Vision
-
-ClipYantra aims to become more than an automatic video clipping tool.
-
-It is envisioned as a complete AI-powered content workstation where creators can discover, create, edit, manage, publish, and learn from their content without juggling multiple disconnected applications.
-
-**From one long video to an entire content pipeline.**
-
----
-
-<p align="center">
-<h2>ClipYantra</h2>
-<strong>One Video. Endless Possibilities.</strong>
-<br/>
-<sub>Discover. Create. Automate. Grow.</sub>
-</p>
-
----
-
-<p align="center">
-<sub>Last updated: 2026-12-06</sub>
-</p>
+- Product requirements, architecture, data model, APIs, AI-provider routing, media pipeline, publishing, analytics, security, testing, deployment and third-party research.
+- A complete design foundation: UX research, information architecture, brand direction, visual system, screen specifications, interaction states, accessibility, responsive behavior and visual QA.
+- Workspace Copilot instructions, root `AGENTS.md`, scoped frontend instructions, specialist agents, reusable Agent Skills and sequential prompts.
+- Design is a mandatory phase before frontend scaffolding or implementation.
+- Existing proposed decisions are clearly labelled as proposals until discovery and human approval.
+
+## Start from the beginning
+
+1. Extract this archive into a new folder or merge the contents into your existing repository after backing it up.
+2. Open the repository root in VS Code. Do not copy over an existing file blindly; merge user-owned instructions and documentation.
+3. Read `AGENTS.md`, `.github/copilot-instructions.md` and this README.
+4. Select the **Architect** agent and run `/00-project-discovery`.
+5. Follow prompts in `.github/prompts/` in numeric order. The workflow includes product discovery, UX research, information architecture, visual exploration, wireframes, design system, architecture, risk predictions, design approval, contract freeze, scaffold and one-slice development.
+6. Do not implement UI until the design system and screen specifications are approved.
+7. After each approved slice, run independent QA and the phase gate before continuing.
+
+## Proposed product baseline
+
+- Inputs: uploads, authorized media URLs, cloud storage imports, watched folders and supported platform imports where terms and rights permit.
+- Processing: hybrid local + cloud AI.
+- AI providers under consideration: NVIDIA API Catalog, optional self-hosted NVIDIA NIM, Gemini, OpenAI, Anthropic, Groq, Deepgram, Ollama/Qwen and WhisperX.
+- Content profiles: Podcasts/Interviews, Educational/Technical, Gaming, Entertainment/Funny.
+- Outputs: vertical Reels/Shorts, plus square and original-aspect exports where useful.
+- Publishing: manual approval, opt-in automatic policy and hybrid per channel/category.
+- Channels: Instagram/Facebook Reels and YouTube Shorts using official APIs and valid account permissions.
+- Proposed application stack: Next.js/React/TypeScript, FastAPI, PostgreSQL, Redis/Celery, FFmpeg/FFprobe/OpenCV/PySceneDetect, local/Azure Blob storage and Docker.
+- Proposed design direction: premium creator workstation, dark-first editing environment, calm neutral surfaces, clear information hierarchy, restrained accent color, strong editing ergonomics and a responsive management experience. This is a design hypothesis, not an approved visual design.
+
+## Design-first rule
+
+The UI process is intentionally separate from the backend architecture process:
+
+1. User/job research and key workflows.
+2. Information architecture and navigation.
+3. Brand/visual direction exploration.
+4. Low-fidelity wireframes and page composition.
+5. Design system and component states.
+6. Interaction, motion, responsive and accessibility specification.
+7. Human design approval.
+8. Only then: frontend scaffold, component implementation and visual verification.
+
+Use `docs/design/` as the design source of truth. Do not invent screens or styling during implementation when approved design specifications exist. If the design proves incomplete, raise a design change request rather than improvising.
+
+## Important workflow gates
+
+- `APPROVE REQUIREMENTS v1`
+- `APPROVE UX v1`
+- `APPROVE VISUAL DIRECTION v1`
+- `APPROVE WIREFRAMES v1`
+- `APPROVE DESIGN SYSTEM v1`
+- `APPROVE DESIGN v1`
+- `APPROVE CONTRACTS v1`
+- `APPROVE SCAFFOLD v1`
+- `APPROVE SLICE <ID>`
+
+Approval must be explicit in the current conversation. A draft, prompt run, status report or silence is not approval.
+
+## Placeholder scaffold status
+
+The repository currently contains documentation, approved skills and a placeholder-only application structure. Placeholder scaffold rules:
+
+- No provider, social platform or media worker call is implemented.
+- No database migration creates or mutates application state.
+- No package dependencies are approved or installed.
+- Backend modules that are not implemented raise `NotImplementedError` or expose an explicit disabled state.
+- Frontend folders contain no unapproved page/component implementation.
+- Docker and CI files are skeleton placeholders, not business integrations.
+- Vertical-slice implementation begins only after `APPROVE SLICE <ID>`.
+
+## VS Code setup
+
+- Workspace instructions: `.github/copilot-instructions.md`
+- Root agent instructions: `AGENTS.md`
+- File-scoped instructions: `.github/instructions/`
+- Custom agents: `.github/agents/`
+- Skills: `.github/skills/<skill-name>/SKILL.md`
+- Reusable prompts: `.github/prompts/*.prompt.md`
+
+In VS Code, open the Command Palette and run **Chat: Open Customizations** to inspect the discovered skills, agents and prompts. Start a new Copilot chat after adding or changing customizations. Exact UI labels can vary by VS Code release.
+
+## Design quality bar
+
+- No generic dashboard template with decorative gradients and repetitive cards.
+- No arbitrary pixel-level styling without tokens or layout rules.
+- No icon-only actions without accessible names/tooltips where needed.
+- No fake metrics or fake processing states.
+- Every screen must specify loading, empty, error, success and permission/disabled states where applicable.
+- Every interactive control must have a working behavior or be explicitly marked as disabled/unavailable.
+- Use semantic tokens, consistent spacing/type scales, keyboard focus and reduced-motion support.
+- The Clip Studio is a productivity tool: optimize timeline readability, preview focus, editing precision and recoverability.
+
+## Third-party and licensing boundaries
+
+SupoClip, AutoShorts and GTA VI Clip Desk are research references. Do not copy code, prompts, assets or substantial expressive text until exact applicable licenses and dependencies are reviewed. See `docs/14-LICENSING-AND-THIRD-PARTY.md`.
+
+## Documentation map
+
+### Product and engineering
+
+- `docs/01-PRODUCT-REQUIREMENTS.md`
+- `docs/02-ARCHITECTURE.md`
+- `docs/03-DATA-MODEL.md`
+- `docs/04-API-CONTRACTS.md`
+- `docs/05-AI-PROVIDER-STRATEGY.md`
+- `docs/06-MEDIA-PIPELINE.md`
+- `docs/07-CLIP-STUDIO-UX.md`
+- `docs/08-PUBLISHING-AND-SCHEDULING.md`
+- `docs/09-ANALYTICS-AND-LEARNING.md`
+- `docs/10-SECURITY-PRIVACY-RIGHTS.md`
+- `docs/11-TESTING-STRATEGY.md`
+- `docs/12-DEPLOYMENT-OPERATIONS.md`
+- `docs/13-SUPOCLIP-RESEARCH.md`
+- `docs/14-LICENSING-AND-THIRD-PARTY.md`
+- `docs/15-RISKS-AND-PREDICTIONS.md`
+- `docs/16-IMPLEMENTATION-ROADMAP.md`
+- `docs/17-ACCEPTANCE-CRITERIA.md`
+
+### Design source of truth
+
+- `docs/design/00-DESIGN-OVERVIEW.md`
+- `docs/design/01-UX-RESEARCH.md`
+- `docs/design/02-INFORMATION-ARCHITECTURE.md`
+- `docs/design/03-BRAND-VISUAL-DIRECTION.md`
+- `docs/design/04-DESIGN-SYSTEM.md`
+- `docs/design/05-SCREEN-SPECIFICATIONS.md`
+- `docs/design/06-INTERACTION-AND-STATES.md`
+- `docs/design/07-ACCESSIBILITY.md`
+- `docs/design/08-RESPONSIVE-STRATEGY.md`
+- `docs/design/09-VISUAL-QA.md`
+- `docs/design/10-DESIGN-DECISIONS.md`
+
+### Engineering state
+
+- `docs/engineering/DECISIONS.md`
+- `docs/engineering/RISKS.md`
+- `docs/engineering/PHASE-STATUS.md`
+- `docs/engineering/CHANGELOG-DEV.md`
+- `docs/engineering/adr/`
+
+## Disclaimer
+
+This pack is a planning and customization starter. It does not prove that the repository has been discovered, the proposed stack is compatible, the APIs are approved, the visual design is approved, or any feature is implemented. Verify all current model IDs, API permissions, platform rules, dependencies and licenses during the relevant phase.
+
+
+## Expanded Flow AI + Quality Engineering system (v3)
+
+The v3 pack adds explicit requirements engineering, verification/validation and Quality Engineering controls. It is not only a list of development prompts. The intended loop is:
+
+`Discover → Elicit requirements → Baseline PRD/ACs → UX/design → Architecture → Risks/predictions → QE strategy → Approve → Freeze contracts → Scaffold → Slice plan → Implement one slice → Verify → Validate → QE gate → Human acceptance → Next slice`.
+
+### New workflow skills
+- `requirements-elicitation`, `requirements-engineering`, `acceptance-criteria`, `requirements-traceability`
+- `risk-based-testing`, `test-strategy`, `test-case-design`, `test-automation`
+- `verification-validation`, `defect-management`, `chunked-implementation`, `implementation-loop`
+- `qe-orchestration`, `release-readiness`, `change-impact-analysis`
+
+### New specialist agents
+- Requirements Engineer
+- QE Architect
+- Test Automation Engineer
+- Verification Engineer
+- Defect Triage
+- Delivery Orchestrator
+
+### New sequential prompts
+Prompts `24`–`40` cover requirements elicitation and baselining, traceability, QE strategy, test design, slice planning, test-first implementation, independent verification, user validation, defect triage, slice/phase gates, regression impact, release readiness and workflow status.
+
+### Evidence and templates
+See `docs/engineering/DEVELOPMENT-WORKFLOW.md`, `REQUIREMENTS-ENGINEERING.md`, `REQUIREMENTS-TRACEABILITY.md`, `QUALITY-ENGINEERING-STRATEGY.md`, `VERIFICATION-VALIDATION-PLAN.md`, `TEST-PLAN-TEMPLATE.md`, `DEFINITION-OF-READY-DONE.md`, `DELIVERY-SLICE-PLAYBOOK.md`, `DEFECT-MANAGEMENT.md`, `APPROVAL-LOG.md`, `DEFECT-LOG.md` and `REQUIREMENTS-TRACEABILITY.csv`.
+
+Use `WORKFLOW-QUICKSTART.md` as the single flow guide. Start from discovery and do not jump directly to implementation.

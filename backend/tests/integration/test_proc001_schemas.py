@@ -20,87 +20,68 @@ class TestProcessingJobCreateRequest:
     def test_valid_request_minimal(self):
         """Test valid request with only required field."""
         data = {
-            "content_profile": "talking_head",
+            "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
+            "content_profile": "podcast_interview",
         }
         req = ProcessingJobCreateRequest(**data)
-        assert req.content_profile == "talking_head"
-        assert req.max_candidates is None
-        assert req.include_transcript is True
-        assert req.include_scenes is True
-        assert req.min_duration_ms == 15000
-        assert req.max_duration_ms == 120000
+        assert req.content_profile == "podcast_interview"
+        assert req.routing_override is None
+        assert req.output_presets == ["vertical_9_16"]
+        assert req.duration_policy.min_seconds is None
+        assert req.duration_policy.max_seconds is None
     
     def test_valid_request_with_optional(self):
         """Test valid request with optional fields from frozen schema."""
         data = {
-            "content_profile": "vlog",
-            "include_transcript": False,
-            "include_scenes": True,
-            "max_candidates": 10,
-            "min_duration_ms": 10000,
-            "max_duration_ms": 60000,
+            "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
+            "content_profile": "entertainment_funny",
+            "duration_policy": {"min_seconds": 10, "max_seconds": 60},
+            "routing_override": None,
+            "output_presets": ["vertical_9_16"],
         }
         req = ProcessingJobCreateRequest(**data)
-        assert req.content_profile == "vlog"
-        assert req.include_transcript is False
-        assert req.include_scenes is True
-        assert req.max_candidates == 10
-        assert req.min_duration_ms == 10000
-        assert req.max_duration_ms == 60000
+        assert req.content_profile == "entertainment_funny"
+        assert req.duration_policy.min_seconds == 10
+        assert req.duration_policy.max_seconds == 60
+        assert req.routing_override is None
+        assert req.output_presets == ["vertical_9_16"]
     
     def test_invalid_content_profile(self):
         """Test invalid content_profile raises error."""
         data = {
+            "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
             "content_profile": "invalid_profile",
         }
         with pytest.raises(ValidationError) as exc:
             ProcessingJobCreateRequest(**data)
         assert "content_profile" in str(exc.value)
     
-    def test_invalid_max_candidates_too_low(self):
-        """Test max_candidates below minimum raises error."""
-        data = {
-            "content_profile": "talking_head",
-            "max_candidates": 0,
-        }
-        with pytest.raises(ValidationError) as exc:
-            ProcessingJobCreateRequest(**data)
-        assert "max_candidates" in str(exc.value)
+    def test_valid_all_profiles(self):
+        """Test all four valid content profiles."""
+        for profile in ["podcast_interview", "educational_technical", "gaming", "entertainment_funny"]:
+            data = {
+                "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
+                "content_profile": profile,
+            }
+            req = ProcessingJobCreateRequest(**data)
+            assert req.content_profile == profile
     
-    def test_invalid_max_candidates_too_high(self):
-        """Test max_candidates above maximum raises error (le=100)."""
+    def test_invalid_duration_policy_bounds(self):
+        """Test min_seconds > max_seconds raises error."""
         data = {
-            "content_profile": "talking_head",
-            "max_candidates": 101,
+            "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
+            "content_profile": "podcast_interview",
+            "duration_policy": {"min_seconds": 60, "max_seconds": 10},
         }
         with pytest.raises(ValidationError) as exc:
             ProcessingJobCreateRequest(**data)
-        assert "max_candidates" in str(exc.value)
-    
-    def test_invalid_min_duration_too_low(self):
-        """Test min_duration_ms below minimum raises error."""
-        data = {
-            "content_profile": "talking_head",
-            "min_duration_ms": 500,
-        }
-        with pytest.raises(ValidationError) as exc:
-            ProcessingJobCreateRequest(**data)
-        assert "min_duration_ms" in str(exc.value)
-    
-    def test_invalid_max_duration_too_low(self):
-        """Test max_duration_ms below minimum raises error."""
-        data = {
-            "content_profile": "talking_head",
-            "max_duration_ms": 500,
-        }
-        with pytest.raises(ValidationError) as exc:
-            ProcessingJobCreateRequest(**data)
-        assert "max_duration_ms" in str(exc.value)
+        assert "min_seconds must not exceed max_seconds" in str(exc.value)
     
     def test_unknown_field_rejected(self):
         """Test unknown field is rejected (extra='forbid')."""
         data = {
-            "content_profile": "talking_head",
+            "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
+            "content_profile": "podcast_interview",
             "unknown_field": "should_fail",
         }
         with pytest.raises(ValidationError) as exc:
@@ -117,19 +98,19 @@ class TestProcessingJobResponse:
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
             "status": "pending",
-            "content_profile": "talking_head",
             "progress_percent": None,
             "current_stage": None,
-            "created_at": datetime.utcnow().isoformat() + "Z",
-            "updated_at": datetime.utcnow().isoformat() + "Z",
+            "started_at": None,
+            "completed_at": None,
+            "error": None,
+            "status_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/status",
             "events_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/events",
-            "candidates_url": None,
         }
         resp = ProcessingJobResponse(**data)
         assert resp.job_id == data["job_id"]
         assert resp.status == "pending"
         assert resp.events_url == data["events_url"]
-        assert resp.candidates_url is None
+        assert resp.status_url == data["status_url"]
     
     def test_valid_response_complete(self):
         """Test valid response when job is complete."""
@@ -137,18 +118,18 @@ class TestProcessingJobResponse:
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
             "status": "completed",
-            "content_profile": "talking_head",
             "progress_percent": 100,
             "current_stage": "finalize",
-            "created_at": datetime.utcnow().isoformat() + "Z",
-            "updated_at": datetime.utcnow().isoformat() + "Z",
+            "started_at": datetime.utcnow().isoformat() + "Z",
+            "completed_at": datetime.utcnow().isoformat() + "Z",
+            "error": None,
+            "status_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/status",
             "events_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/events",
-            "candidates_url": "/api/v1/sources/550e8400-e29b-41d4-a716-446655440001/candidates",
         }
         resp = ProcessingJobResponse(**data)
         assert resp.status == "completed"
         assert resp.progress_percent == 100
-        assert resp.candidates_url is not None
+        assert resp.current_stage == "finalize"
     
     def test_unknown_field_rejected(self):
         """Test unknown field is rejected."""
@@ -156,13 +137,13 @@ class TestProcessingJobResponse:
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "source_video_id": "550e8400-e29b-41d4-a716-446655440001",
             "status": "pending",
-            "content_profile": "talking_head",
             "progress_percent": None,
             "current_stage": None,
-            "created_at": datetime.utcnow().isoformat() + "Z",
-            "updated_at": datetime.utcnow().isoformat() + "Z",
+            "started_at": None,
+            "completed_at": None,
+            "error": None,
+            "status_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/status",
             "events_url": "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/events",
-            "candidates_url": None,
             "unknown_field": "fail",
         }
         with pytest.raises(ValidationError):
@@ -356,33 +337,37 @@ class TestErrorResponse:
     def test_valid_error(self):
         """Test valid error response with all fields."""
         data = {
-            "detail": "Invalid input",
-            "error_code": "VALIDATION_ERROR",
-            "status_code": 422,
+            "code": "VALIDATION_ERROR",
+            "message": "Request validation failed",
+            "details": {"errors": [{"field": "email", "message": "Invalid email format", "type": "value_error"}]},
+            "request_id": "req-123",
         }
         resp = ErrorResponse(**data)
-        assert resp.detail == "Invalid input"
-        assert resp.error_code == "VALIDATION_ERROR"
-        assert resp.status_code == 422
+        assert resp.code == "VALIDATION_ERROR"
+        assert resp.message == "Request validation failed"
+        assert resp.details == {"errors": [{"field": "email", "message": "Invalid email format", "type": "value_error"}]}
+        assert resp.request_id == "req-123"
     
     def test_error_without_optional_fields(self):
-        """Test error response without optional fields."""
+        """Test error response without optional fields (details has default)."""
         data = {
-            "detail": "Resource not found",
-            "status_code": 404,
+            "code": "NOT_FOUND",
+            "message": "Resource not found",
+            "request_id": "req-456",
         }
         resp = ErrorResponse(**data)
-        assert resp.detail == "Resource not found"
-        assert resp.error_code is None
-        assert resp.status_code == 404
+        assert resp.code == "NOT_FOUND"
+        assert resp.message == "Resource not found"
+        assert resp.details == {}
+        assert resp.request_id == "req-456"
     
     def test_unknown_field_rejected(self):
         """Test unknown field is rejected."""
         data = {
-            "detail": "Invalid input",
-            "error_code": "VALIDATION_ERROR",
-            "status_code": 422,
-            "unknown": "fail",
+            "code": "VALIDATION_ERROR",
+            "message": "Invalid input",
+            "request_id": "req-123",
+            "unknown_field": "should fail",
         }
         with pytest.raises(ValidationError):
             ErrorResponse(**data)

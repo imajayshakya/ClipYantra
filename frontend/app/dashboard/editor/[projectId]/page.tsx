@@ -38,7 +38,7 @@ export default function EditorProjectPage() {
       <header className="flex h-14 items-center justify-between border-b border-surface-800 bg-surface-900/80 px-4 backdrop-blur-sm">
         <div className="flex items-center gap-4">
           <a
-            href="/dashboard/editor"
+            href="/editor"
             className="btn-ghost btn-sm btn-icon text-surface-400 hover:text-white"
             aria-label="Back to projects"
           >

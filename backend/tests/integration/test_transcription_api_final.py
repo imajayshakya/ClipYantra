@@ -1,6 +1,7 @@
 """Integration tests for Transcription API endpoints (ING-003)."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch, MagicMock
 from uuid import uuid4
 
@@ -8,11 +9,76 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
-from app.db.models import MediaAsset, SourceRecord, Transcript, TranscriptSegment
+from app.db.models import MediaAsset, SourceRecord, Transcript, TranscriptSegment, ProcessingJob, OutboxEvent, SourceRights, User, Workspace, WorkspaceMember
 from app.api.dependencies import get_current_principal, get_current_workspace_id, get_db_session
 from app.db.session import get_db
 from app.main import create_app
+from app.services.transcription_job import _consume, RetryAnalysis
+from app.services.audio_extractor import AudioExtractor, AudioChunk, ExtractionResult
+from app.services.transcription_provider import SegmentResult, TranscriptionResult, WordAlignment
+from app.services.auth import hash_password
+
+
+@pytest.fixture
+def sessions(tmp_path):
+    """Create a sessionmaker using SQLite in-memory database for integration tests."""
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'transcription.db'}",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    # Import and run migrations
+    from alembic.config import Config
+    from alembic import command
+    root = Path(__file__).resolve().parents[2]
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "alembic"))
+    with engine.begin() as c:
+        cfg.attributes["connection"] = c
+        command.upgrade(cfg, "head")
+    
+    SessionFactory = sessionmaker(engine, expire_on_commit=False)
+    yield SessionFactory
+    engine.dispose()
+
+
+@pytest.fixture
+def media_asset_id(sessions: sessionmaker[Session]) -> str:
+    """Create a test media asset with proper ownership and rights."""
+    with sessions.begin() as db:
+        db.add(User(id="test-user-id", email="test@example.com", password_hash=hash_password("test-password"), is_active=True))
+        db.add(Workspace(id="test_workspace", name="Test Workspace"))
+        db.flush()
+        db.add(WorkspaceMember(id=str(uuid4()), user_id="test-user-id", workspace_id="test_workspace", role="owner"))
+        source = SourceRecord(id=str(uuid4()), workspace_id="test_workspace", title="test_video.mp4", source_type="upload", status="completed", checksum="abc123")
+        db.add(source)
+        db.flush()
+        db.add(SourceRights(source_id=source.id, rights_declaration="owned"))
+        media = MediaAsset(id=str(uuid4()), source_id=source.id, workspace_id="test_workspace", storage_key="videos/test_video.mp4", checksum="abc123", container="videos", video_codec="h264", audio_codec="aac", duration_ms=20000, width=1920, height=1080, validation_status="ready", asset_role="original")
+        db.add(media)
+        return media.id
+
+
+def identity(media_id: str) -> str:
+    import json
+    from hashlib import sha256
+    payload = {"transcription_version": 1, "media_asset_id": media_id, "params": {}}
+    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def enqueue(sessions: sessionmaker[Session], media_id: str, *, workspace_id: str = "test_workspace", status: str = "queued", identity_hash: str | None = None, failed_job_id: str | None = None) -> tuple[str, str]:
+    import json
+    with sessions.begin() as db:
+        job = ProcessingJob(id=str(uuid4()), workspace_id=workspace_id, job_kind="transcription", identity_hash=identity_hash or identity(media_id), status=status, submitted_by_user_id="test-user-id")
+        db.add(job)
+        db.flush()
+        event = OutboxEvent(aggregate_id=job.id, event_type="job.dispatch", payload={"version": 1, "job_kind": "transcription", "media_asset_id": media_id, "params": {}, **({"failed_job_id": failed_job_id} if failed_job_id else {})}, status="pending")
+        db.add(event)
+        db.flush()
+        return job.id, event.event_id
 
 
 class TestTranscriptionAPI:
@@ -357,3 +423,140 @@ class TestTranscriptionAPI:
 
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()
+
+
+    # AC-DEF-ING-003-001-04: Provider/storage failure leaves safe durable status/error evidence
+    def test_worker_provider_failure_creates_safe_error_no_secrets(
+        self, sessions, media_asset_id
+    ):
+        """Provider failure leaves safe error evidence, no secrets in job/error payloads."""
+        from app.services.transcription_job import _consume, RetryAnalysis
+        from app.services.transcription_provider import TranscriptionResult, SegmentResult, WordAlignment
+        from app.services.audio_extractor import AudioExtractor, AudioChunk, ExtractionResult
+        from app.db.models import ProcessingJob
+        import uuid
+        
+        # Enqueue a job
+        job_id, event_id = enqueue(sessions, media_asset_id)
+        
+        # Mock the worker to simulate provider failure
+        with patch("app.services.transcription_job.create_capability_registry") as registry_factory, \
+             patch("app.services.transcription_job.AudioExtractor") as extractor_class, \
+             patch("app.services.transcription_job._get_media_file_path", return_value="dummy.mp4"), \
+             patch("app.services.transcription_job.os.path.exists", return_value=True):
+            
+            provider = Mock(provider_name="whisperx", model_id="whisper-large-v3")
+            provider.transcribe = AsyncMock(side_effect=Exception("private provider transcript and token must not persist"))
+            registry_factory.return_value.get_transcription_provider.return_value = provider
+            extractor_class.return_value.extract_audio = AsyncMock(
+                return_value=ExtractionResult(
+                    audio_path=Path("audio.wav"),
+                    duration_ms=10000,
+                    chunks=[AudioChunk(path=Path("chunk.wav"), start_ms=0, end_ms=10000, chunk_index=0)],
+                    sample_rate=16000,
+                    channels=1,
+                )
+            )
+            
+            with pytest.raises(RetryAnalysis):
+                _consume(sessions, job_id, event_id)
+            
+            # Verify job status is retrying with safe error
+            with sessions() as db:
+                job = db.get(ProcessingJob, job_id)
+                assert job.status == "retrying"
+                assert job.error == {"code": "transcription_failed"}
+                assert "private" not in str(job.error)
+                assert "token" not in str(job.error)
+
+    # AC-DEF-ING-003-001-05: Missing/invalid credentials, foreign resources, revoked owner, blocked rights
+    def test_foreign_workspace_cannot_access_transcription_endpoints(
+        self, sessions, media_asset_id
+    ):
+        """Foreign workspace cannot access transcription data - returns 404."""
+        from app.api.dependencies import get_current_workspace_id, get_current_principal, get_db_session
+        from app.services.auth import AuthPrincipal
+        from app.main import create_app
+        from fastapi.testclient import TestClient
+        
+        # Create a mock principal for foreign workspace
+        foreign_principal = Mock(spec=AuthPrincipal)
+        foreign_principal.user_id = "foreign-user-id"
+        
+        app = create_app()
+        app.dependency_overrides[get_current_workspace_id] = lambda: "foreign_workspace"
+        app.dependency_overrides[get_current_principal] = lambda: foreign_principal
+        app.dependency_overrides[get_db_session] = lambda: sessions
+        
+        client = TestClient(app)
+        response = client.get(f"/api/v1/media-assets/{media_asset_id}/transcription")
+        assert response.status_code == 404
+        
+        response = client.get(f"/api/v1/media-assets/{media_asset_id}/transcripts")
+        assert response.status_code == 404
+        
+        response = client.get(f"/api/v1/media-assets/{media_asset_id}/transcripts/{uuid4()}")
+        assert response.status_code == 404
+
+    def test_revoked_owner_cannot_access_transcription(
+        self, sessions, media_asset_id
+    ):
+        """Revoked owner membership cannot access transcription data."""
+        from app.api.dependencies import get_current_workspace_id, get_current_principal, get_db_session
+        from app.services.auth import AuthPrincipal
+        from app.main import create_app
+        from fastapi.testclient import TestClient
+        
+        # Create a mock principal
+        revoked_principal = Mock(spec=AuthPrincipal)
+        revoked_principal.user_id = "revoked-user-id"
+        
+        app = create_app()
+        app.dependency_overrides[get_current_workspace_id] = lambda: "test_workspace"
+        app.dependency_overrides[get_current_principal] = lambda: revoked_principal
+        app.dependency_overrides[get_db_session] = lambda: sessions
+        
+        # Mock the workspace member check to simulate revoked membership
+        # Note: The endpoint uses get_current_workspace_id and the media asset's workspace_id
+        # If the principal is not a member, the media asset lookup will fail
+        client = TestClient(app)
+        response = client.get(f"/api/v1/media-assets/{media_asset_id}/transcription")
+        # Should get 404 since media asset not found for this workspace (user not a member)
+        assert response.status_code == 404
+
+    def test_blocked_rights_cannot_start_transcription(
+        self, sessions, media_asset_id
+    ):
+        """Blocked rights declaration prevents starting transcription."""
+        from app.api.dependencies import get_current_workspace_id, get_current_principal, get_db_session
+        from app.main import create_app
+        from fastapi.testclient import TestClient
+        from app.db.scene_rights import SceneRightsBlocked
+        from app.api.schemas import RightsDeclaration
+        
+        app = create_app()
+        app.dependency_overrides[get_current_workspace_id] = lambda: "test_workspace"
+        app.dependency_overrides[get_current_principal] = lambda: Mock(user_id="test-user-id")
+        app.dependency_overrides[get_db_session] = lambda: sessions
+        
+        # Override the source rights to unknown_blocked using the enum
+        # Use a fresh session to ensure we can see the committed data
+        with sessions() as db:
+            from app.db.models import SourceRecord, SourceRights, MediaAsset
+            from sqlalchemy import select
+            # Find the source record
+            media = db.get(MediaAsset, media_asset_id)
+            source = db.get(SourceRecord, media.source_id)
+            # SourceRights uses its own UUID as primary key, source_id is the FK
+            rights = db.scalar(select(SourceRights).where(SourceRights.source_id == source.id))
+            # Update the existing rights declaration
+            rights.rights_declaration = RightsDeclaration.UNKNOWN_BLOCKED
+            db.commit()
+        
+        client = TestClient(app)
+        response = client.post(
+            f"/api/v1/media-assets/{media_asset_id}/transcribe",
+            json={"language": "en"},
+        )
+        assert response.status_code == 403  # Blocked rights should return 403
+

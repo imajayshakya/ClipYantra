@@ -9,7 +9,7 @@ export default function EditorLayout({ children }: { children: ReactNode }) {
       {/* Top toolbar */}
       <header className="flex h-14 items-center justify-between border-b border-surface-800 bg-surface-900/80 px-4 backdrop-blur-sm">
         <div className="flex items-center gap-4">
-          <a href="/dashboard" className="flex items-center gap-2">
+          <a href="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600">
               <Video className="h-5 w-5 text-white" aria-hidden="true" />
             </div>
