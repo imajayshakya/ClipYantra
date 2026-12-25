@@ -582,7 +582,7 @@ jest.mock('@/components/ui/textarea', () => ({
 }));
 
 // Mock DashboardPage component - default export issue with parentheses in path
-jest.mock('@/app/(dashboard)/page', () => ({
+jest.mock('@/app/dashboard/page', () => ({
   __esModule: true,
   default: function DashboardPage() {
     return (

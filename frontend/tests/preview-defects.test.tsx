@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Providers } from '@/components/providers';
-import DashboardLayout from '@/app/(dashboard)/layout';
-import DashboardPage from '@/app/(dashboard)/page';
-import LibraryPage from '@/app/(dashboard)/library/page';
-import EditorIndexPage from '@/app/(dashboard)/editor/page';
-import LoginPage from '@/app/(auth)/login/page';
+import DashboardLayout from '@/app/dashboard/layout';
+import DashboardPage from '@/app/dashboard/page';
+import LibraryPage from '@/app/dashboard/library/page';
+import EditorIndexPage from '@/app/dashboard/editor/page';
+import LoginPage from '@/app/login/page';
 
 const paths = [
   '/dashboard',
