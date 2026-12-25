@@ -16,6 +16,7 @@ from app.providers.openai_multimodal import OpenAIMultimodalProvider
 from app.providers.azure_openai_multimodal import AzureOpenAIMultimodalProvider
 from app.providers.vertex_ai_multimodal import VertexAIMultimodalProvider
 from app.providers.nvidia_api_catalog import NvidiaApiCatalogProvider, create_nvidia_provider
+from app.providers.custom_multimodal import CustomMultimodalProvider, create_custom_provider
 from app.core.config import Settings
 
 
@@ -119,6 +120,16 @@ class ProviderRegistry:
                     self._story_providers["nvidia/nemotron-nano-12b-v2-vl"] = StoryGenerationAdapter(nvidia_provider)
             except Exception as e:
                 print(f"Warning: Failed to load NVIDIA API Catalog provider: {e}")
+
+        # Load Custom Provider if API key provided (PROC-001-CUSTOM)
+        if settings.CUSTOM_API_KEY:
+            try:
+                custom_provider = create_custom_provider(settings)
+                if custom_provider:
+                    self._eval_providers["custom"] = custom_provider
+                    self._story_providers["custom"] = StoryGenerationAdapter(custom_provider)
+            except Exception as e:
+                print(f"Warning: Failed to load Custom provider: {e}")
 
         # Validate default evaluation provider exists
         if self._default_eval_provider_id and self._default_eval_provider_id not in self._eval_providers:

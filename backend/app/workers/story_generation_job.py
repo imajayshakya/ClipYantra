@@ -1,9 +1,11 @@
 """AI-STORY-STUDIO-FOUNDATION-v1: Story Generation Worker (Full Implementation)."""
 
+import asyncio
 import hashlib
 import json
 import logging
 import os
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -18,13 +20,18 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.db.base import Base
 from app.db.models import (
+    MediaAsset,
     ProcessingJob,
     SourceRecord,
     Story,
+    StoryBeat,
     StoryGeneration,
     StoryTemplate,
     Transcript,
 )
+from app.providers.base import StoryGenerationRequest
+from app.providers.registry import get_provider_registry
+from app.repositories.story_repository import StoryRepository
 from app.services.story_generator import generate_story_task as run_generation
 
 logger = logging.getLogger(__name__)
@@ -439,7 +446,6 @@ def story_generation_task(
                 raise
     
     # Run async function
-    import asyncio
     try:
         return asyncio.run(_run())
     except MaxRetriesExceededError:
@@ -483,8 +489,160 @@ def generate_full_story_task(self, **kwargs):
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=60)
 def refine_beat_task(self, beat_id: str, instructions: str, **kwargs):
-    """Beat refinement - separate task for now."""
-    raise NotImplementedError("Beat refinement task not yet implemented")
+    """Beat refinement task - regenerates a single beat using custom instructions.
+
+    Loads the existing beat, builds a context-aware refinement prompt, calls the
+    provider, validates the output, and updates the beat record.
+    """
+    worker_id = f"worker-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+
+    async def _run():
+        async with _get_async_session_maker()() as session:
+            try:
+                repo = StoryRepository(session)
+
+                # Load existing beat
+                beat = await repo.get_beat_by_id(beat_id)
+                if beat is None:
+                    raise ValueError(f"Beat {beat_id} not found")
+
+                story_id = str(beat.story_id)
+
+                # Load story for context
+                story = await repo.get_story_by_id(story_id)
+                if story is None:
+                    raise ValueError(f"Story {story_id} not found")
+
+                # Build refinement prompt context
+                context = {
+                    "story": {
+                        "id": str(story.id),
+                        "title": story.title,
+                        "genre": story.genre,
+                        "logline": story.logline,
+                        "synopsis": story.synopsis,
+                        "target_audience": story.target_audience,
+                    },
+                    "beat": {
+                        "id": str(beat.id),
+                        "title": beat.title,
+                        "description": beat.description,
+                        "content_summary": beat.content_summary,
+                        "estimated_duration_seconds": beat.estimated_duration_seconds,
+                        "beat_type": beat.beat_type,
+                    },
+                    "instructions": instructions,
+                }
+
+                # Build refinement prompt
+                prompt = f"""You are refining a story beat for the story "{story.title}".
+
+Current Beat:
+- Title: {beat.title}
+- Description: {beat.description or 'N/A'}
+- Content Summary: {beat.content_summary or 'N/A'}
+- Beat Type: {beat.beat_type}
+- Duration Estimate: {beat.estimated_duration_seconds or 'N/A'} seconds
+
+Refinement Instructions:
+{instructions}
+
+Story Context:
+- Genre: {story.genre or 'general'}
+- Logline: {story.logline or 'N/A'}
+- Target Audience: {story.target_audience or 'N/A'}
+
+Please rewrite the beat according to the refinement instructions above. Return a JSON object with:
+- "title": the revised beat title
+- "description": the revised beat description
+- "content_summary": the revised content summary
+- "beat_type": the beat type (e.g., "scene", "transition", "climax")
+- "estimated_duration_seconds": estimated duration in seconds
+- "location": location if applicable
+- "time_of_day": time of day if applicable
+
+Return ONLY valid JSON, no markdown code blocks or additional text."""
+
+                # Call provider
+                registry = get_provider_registry()
+                try:
+                    provider = registry.get(settings.story_generation_default_provider)
+                except ValueError:
+                    provider = registry.get(settings.story_generation_default_model)
+
+                request = StoryGenerationRequest(
+                    generation_type="refine",
+                    prompt=prompt,
+                    context=context,
+                    story_metadata={"story_id": story_id, "beat_id": beat_id},
+                    existing_content={
+                        "title": beat.title,
+                        "description": beat.description,
+                        "content_summary": beat.content_summary,
+                    },
+                )
+
+                response = await provider.generate(request)
+
+                # Parse response
+                parsed = None
+                try:
+                    parsed = json.loads(response.content)
+                except json.JSONDecodeError:
+                    json_match = re.search(r'```(?:json)?\s*(\{.*\})\s*```', response.content, re.DOTALL)
+                    if json_match:
+                        try:
+                            parsed = json.loads(json_match.group(1))
+                        except json.JSONDecodeError:
+                            pass
+
+                if not parsed:
+                    raise ValueError("Failed to parse JSON from provider output")
+
+                # Update beat
+                update_data = {}
+                if parsed.get("title"):
+                    update_data["title"] = parsed["title"]
+                if parsed.get("description"):
+                    update_data["description"] = parsed["description"]
+                if parsed.get("content_summary"):
+                    update_data["content_summary"] = parsed["content_summary"]
+                if parsed.get("beat_type"):
+                    update_data["beat_type"] = parsed["beat_type"]
+                if parsed.get("estimated_duration_seconds"):
+                    update_data["estimated_duration_seconds"] = parsed["estimated_duration_seconds"]
+
+                if update_data:
+                    beat = await repo.update_beat(beat_id, **update_data)
+
+                await session.commit()
+
+                return {
+                    "beat_id": beat_id,
+                    "status": "completed",
+                    "message": "Beat refined successfully",
+                    "updated_fields": list(update_data.keys()),
+                }
+
+            except Exception as e:
+                logger.error(f"Beat refinement failed for beat {beat_id}: {e}")
+                await session.execute(
+                    update(ProcessingJob)
+                    .where(ProcessingJob.id == str(beat_id))
+                    .values(attempt_count=ProcessingJob.attempt_count + 1)
+                )
+                await session.commit()
+                raise
+
+    # Run async function
+    try:
+        return asyncio.run(_run())
+    except Exception as e:
+        return {
+            "beat_id": beat_id,
+            "status": "failed",
+            "error": str(e),
+        }
 
 
 # Task routing

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import Link from 'next/link';
+import { getUser } from '@/store/user-store';
 import { useTemplates, StoryTemplate } from '@/hooks/useTemplates';
 import { useCreateStory, CreateStoryRequest } from '@/hooks/useStory';
 import { TemplatePicker } from '@/components/studio/TemplatePicker';
@@ -61,8 +62,14 @@ export default function NewStoryPage() {
 
     setIsSubmitting(true);
     try {
+      const user = getUser();
+      if (!user?.workspace_id) {
+        alert('No workspace found. Please select a workspace first.');
+        return;
+      }
+
       const story = await createStoryMutation.mutateAsync({
-        workspace_id: '', // Will be filled by auth context
+        workspace_id: user.workspace_id,
         template_id: selectedTemplateId,
         title: formData.title!,
         description: formData.description,

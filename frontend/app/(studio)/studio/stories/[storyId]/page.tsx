@@ -25,6 +25,8 @@ import {
   useStoryBeats,
   useStoryCharacters,
 } from '@/hooks/useStory';
+import { useAuth } from '@/hooks/use-auth';
+import { useTemplates } from '@/hooks/useTemplates';
 
 export default function StoryDetailPage() {
   const params = useParams();
@@ -36,6 +38,9 @@ export default function StoryDetailPage() {
   const { data: beats } = useStoryBeats(storyId);
   const { data: characters } = useStoryCharacters(storyId);
   const exportStoryMutation = useExportStory();
+  const { user } = useAuth();
+  const workspaceId = user?.workspace_id;
+  const { data: templates } = useTemplates({ workspace_id: workspaceId });
 
   const tabs = [
     { id: 'beats', label: 'Beats', href: `/studio/stories/${storyId}/beats` },
@@ -120,8 +125,12 @@ export default function StoryDetailPage() {
             storyId={storyId}
             templateId={story?.template_id}
             candidateMediaAssetIds={story?.media_asset_ids || []}
-            availableTemplates={[]} // Would be fetched from template API
-            availableMediaAssets={[]} // Would be fetched from media API
+            availableTemplates={
+              templates?.items
+                ?.filter((t) => t.is_system || t.is_public || t.workspace_id === workspaceId)
+                .map((t) => ({ id: t.id, name: t.name })) || []
+            }
+            availableMediaAssets={[]}
             onGenerationComplete={(generationId) => {
               console.log('Generation complete:', generationId);
             }}

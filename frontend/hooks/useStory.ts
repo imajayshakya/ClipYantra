@@ -96,6 +96,28 @@ export interface StoryGeneration {
   created_at: string;
 }
 
+export interface CreateBeatRequest {
+  story_id: string;
+  position: number;
+  beat_type: string;
+  title: string;
+  description?: string;
+  content_summary?: string;
+  estimated_duration_seconds?: number;
+  sort_order: number;
+  metadata: Record<string, unknown>;
+}
+
+export interface UpdateBeatRequest {
+  title?: string;
+  description?: string;
+  content_summary?: string;
+  estimated_duration_seconds?: number;
+  sort_order?: number;
+  metadata?: Record<string, unknown>;
+  beat_type?: string;
+}
+
 export interface CreateStoryRequest {
   workspace_id: string;
   template_id?: string;
@@ -177,6 +199,26 @@ const storyApi = {
     return api.delete(`/stories/${id}`);
   },
 
+  createBeat: async (storyId: string, data: CreateBeatRequest): Promise<StoryBeat> => {
+    return api.post(`/stories/${storyId}/beats`, data);
+  },
+
+  updateBeat: async ({
+    storyId,
+    beatId,
+    data,
+  }: {
+    storyId: string;
+    beatId: string;
+    data: UpdateBeatRequest;
+  }): Promise<StoryBeat> => {
+    return api.patch(`/stories/${storyId}/beats/${beatId}`, data);
+  },
+
+  deleteBeat: async ({ storyId, beatId }: { storyId: string; beatId: string }): Promise<{ message: string }> => {
+    return api.delete(`/stories/${storyId}/beats/${beatId}`);
+  },
+
   generate: async (id: string, config?: Record<string, unknown>): Promise<StoryGeneration> => {
     return api.post(`/stories/${id}/generate`, config || {});
   },
@@ -231,15 +273,6 @@ export function useStoryBeats(storyId: string) {
   });
 }
 
-export function useStoryGenerations(storyId: string) {
-  return useQuery({
-    queryKey: storyKeys.generations(storyId),
-    queryFn: () => api.get<StoryGeneration[]>(`/stories/${storyId}/generations`),
-    enabled: !!storyId,
-    staleTime: 30000,
-  });
-}
-
 export function useCreateStory() {
   const queryClient = useQueryClient();
 
@@ -275,15 +308,43 @@ export function useDeleteStory() {
   });
 }
 
-export function useGenerateStory() {
+export function useCreateBeat(storyId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, config }: { id: string; config?: Record<string, unknown> }) =>
-      storyApi.generate(id, config),
-    onSuccess: (generation, { id }) => {
-      queryClient.invalidateQueries({ queryKey: storyKeys.generations(id) });
-      queryClient.invalidateQueries({ queryKey: storyKeys.detail(id) });
+    mutationFn: (data: CreateBeatRequest) => storyApi.createBeat(storyId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: storyKeys.beats(storyId) });
+    },
+  });
+}
+
+export function useUpdateBeat(storyId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ beatId, data }: { beatId: string; data: UpdateBeatRequest }) =>
+      storyApi.updateBeat({ storyId, beatId, data }),
+    onSuccess: (updatedBeat) => {
+      queryClient.setQueryData(storyKeys.detail(updatedBeat.story_id), (old: StoryDetail | undefined) => {
+        if (!old) return old;
+        if (old.beats) {
+          old.beats = old.beats.map((b) => (b.id === updatedBeat.id ? updatedBeat : b));
+        }
+        return old;
+      });
+      queryClient.invalidateQueries({ queryKey: storyKeys.beats(storyId) });
+    },
+  });
+}
+
+export function useDeleteBeat(storyId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ beatId }: { beatId: string }) => storyApi.deleteBeat({ storyId, beatId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: storyKeys.beats(storyId) });
     },
   });
 }

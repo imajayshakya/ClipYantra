@@ -14,7 +14,12 @@ import {
   SortableActSection,
 } from '@/hooks/useBeatDragDrop';
 import { BeatCard } from './BeatCard';
-import { useStoryBeats } from '@/hooks/useStory';
+import {
+  useStoryBeats,
+  useCreateBeat,
+  useUpdateBeat,
+  useDeleteBeat,
+} from '@/hooks/useStory';
 import { useStoryCharacters } from '@/hooks/useCharacters';
 import { api } from '@/lib/api';
 import type { StoryBeat } from '@/hooks/useStory';
@@ -120,17 +125,32 @@ export function BeatTimeline({
   );
 
   // Handle beat update
+  const updateBeatMutation = useUpdateBeat(storyId);
   const handleBeatUpdate = useCallback(
     async (beatId: string, data: Partial<BeatDragItem>) => {
       try {
-        await api.patch(`/stories/${storyId}/beats/${beatId}`, data);
-        // Invalidate to refetch
-        // Note: The optimistic update in useBeatDragDrop handles immediate UI
+        const updateData: UpdateBeatRequest = {
+          title: data.title,
+          description: data.description,
+          content_summary: data.content_summary,
+          estimated_duration_seconds: data.durationEstimateMinutes
+            ? data.durationEstimateMinutes * 60
+            : undefined,
+          sort_order: data.beatIndex,
+          metadata: {
+            visualNotes: data.visualNotes,
+            candidateId: data.candidateId,
+            dialogue: data.dialogue,
+            beatType: data.beatType,
+          },
+          beat_type: data.beatType,
+        };
+        await updateBeatMutation.mutateAsync({ beatId, data: updateData });
       } catch (error) {
         console.error('Failed to update beat:', error);
       }
     },
-    [storyId]
+    [updateBeatMutation]
   );
 
   // Handle candidate link/unlink
@@ -152,21 +172,23 @@ export function BeatTimeline({
   );
 
   // Handle beat delete
+  const deleteBeatMutation = useDeleteBeat(storyId);
   const handleBeatDelete = useCallback(
     async (beatId: string) => {
       try {
-        await api.delete(`/stories/${storyId}/beats/${beatId}`);
+        await deleteBeatMutation.mutateAsync({ beatId });
       } catch (error) {
         console.error('Failed to delete beat:', error);
       }
     },
-    [storyId]
+    [deleteBeatMutation]
   );
 
   // Handle add new beat
+  const createBeatMutation = useCreateBeat(storyId);
   const handleAddBeat = useCallback(async () => {
     try {
-      const newBeat = await api.post<StoryBeat>(`/stories/${storyId}/beats`, {
+      const newBeat = await createBeatMutation.mutateAsync({
         story_id: storyId,
         position: 0, // Will be set by backend
         beat_type: 'scene',
@@ -181,7 +203,7 @@ export function BeatTimeline({
     } catch (error) {
       console.error('Failed to create beat:', error);
     }
-  }, [storyId]);
+  }, [createBeatMutation]);
 
   // Local function to update acts (passed to drag-drop hook)
   const updateActs = useCallback((newActs: ActSection[]) => {

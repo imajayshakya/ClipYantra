@@ -113,10 +113,11 @@ def client(db_session: AsyncSession) -> TestClient:
     test_app = FastAPI()
 
     # Import routers here to avoid circular imports
-    from app.api.v1.endpoints import health, sources, stories
-    test_app.include_router(sources.router, prefix="/api/v1")
+    from app.api.v1.endpoints import health, stories, drafts, draft_versions
     test_app.include_router(health.router, prefix="/api/v1")
     test_app.include_router(stories.router, prefix="/api/v1")
+    test_app.include_router(drafts.router, prefix="/api/v1")
+    test_app.include_router(draft_versions.router, prefix="/api/v1")
 
     # Override the database dependencies
     async def override_get_db():
@@ -146,7 +147,7 @@ def client(db_session: AsyncSession) -> TestClient:
     def override_get_current_principal():
         from app.services.auth import AuthPrincipal
         return AuthPrincipal(
-            user_id="test-user-id",
+            user_id="00000000-0000-0000-0000-000000000002",
             workspace_id="00000000-0000-0000-0000-000000000001",
         )
 
@@ -163,16 +164,17 @@ def client(db_session: AsyncSession) -> TestClient:
 
 @pytest_asyncio.fixture(scope="function")
 async def async_client(db_session: AsyncSession) -> AsyncClient:
-    """Create an asynchronous HTTP client for testing."""
+    """Create an authenticated asynchronous HTTP client for testing."""
 
     # Create a test FastAPI app
     test_app = FastAPI()
 
     # Import routers here to avoid circular imports
-    from app.api.v1.endpoints import health, sources, stories
-    test_app.include_router(sources.router, prefix="/api/v1")
+    from app.api.v1.endpoints import health, stories, drafts, draft_versions
     test_app.include_router(health.router, prefix="/api/v1")
     test_app.include_router(stories.router, prefix="/api/v1")
+    test_app.include_router(drafts.router, prefix="/api/v1")
+    test_app.include_router(draft_versions.router, prefix="/api/v1")
 
     # Override the database dependencies
     async def override_get_db():
@@ -202,7 +204,7 @@ async def async_client(db_session: AsyncSession) -> AsyncClient:
     def override_get_current_principal():
         from app.services.auth import AuthPrincipal
         return AuthPrincipal(
-            user_id="test-user-id",
+            user_id="00000000-0000-0000-0000-000000000002",
             workspace_id="00000000-0000-0000-0000-000000000001",
         )
 
@@ -210,6 +212,56 @@ async def async_client(db_session: AsyncSession) -> AsyncClient:
     test_app.dependency_overrides[get_db_session] = override_get_db_session
     test_app.dependency_overrides[get_current_workspace_id] = override_get_current_workspace_id
     test_app.dependency_overrides[get_current_principal] = override_get_current_principal
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+    test_app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def unauthenticated_async_client(db_session: AsyncSession) -> AsyncClient:
+    """Create an unauthenticated asynchronous HTTP client for testing 401 responses."""
+
+    # Create a test FastAPI app
+    test_app = FastAPI()
+
+    # Import routers here to avoid circular imports
+    from app.api.v1.endpoints import health, stories, drafts, draft_versions
+    test_app.include_router(health.router, prefix="/api/v1")
+    test_app.include_router(stories.router, prefix="/api/v1")
+    test_app.include_router(drafts.router, prefix="/api/v1")
+    test_app.include_router(draft_versions.router, prefix="/api/v1")
+
+    # Register exception handlers for proper error responses
+    from app.core.exceptions import register_exception_handlers
+    register_exception_handlers(test_app)
+
+    # Override the database dependencies ONLY - no auth overrides
+    async def override_get_db():
+        yield db_session
+
+    def override_get_db_session():
+        # We need to provide a sync sessionmaker - for tests, we can use a new engine
+        sync_engine = create_engine(
+            TEST_DATABASE_URL_SYNC,
+            echo=False,
+            poolclass=StaticPool,
+            connect_args={"check_same_thread": False},
+        )
+        Base.metadata.create_all(sync_engine)
+        sync_factory = sessionmaker(
+            bind=sync_engine,
+            class_=Session,
+            expire_on_commit=False,
+            autoflush=False,
+            autocommit=False,
+        )
+        return sync_factory
+
+    test_app.dependency_overrides[get_db] = override_get_db
+    test_app.dependency_overrides[get_db_session] = override_get_db_session
 
     transport = ASGITransport(app=test_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -234,6 +286,30 @@ def sample_media_asset_data():
     return {
         "filename": "test_video.mp4",
         "content_type": "video/mp4",
+    }
+
+
+@pytest.fixture
+def workspace_id() -> str:
+    """Provide a consistent workspace ID for tests."""
+    return "00000000-0000-0000-0000-000000000001"
+
+
+@pytest.fixture
+def auth_headers() -> dict:
+    """Provide auth headers for tests."""
+    return {
+        "Authorization": "Bearer test-token",
+        "X-Workspace-ID": "00000000-0000-0000-0000-000000000001",
+    }
+
+
+@pytest.fixture
+def sample_media_asset_data():
+    """Sample media asset data for testing."""
+    return {
+        "filename": "test_video.mp4",
+        "content_type": "video/mp4",
         "size_bytes": 1024 * 1024 * 10,  # 10MB
         "duration_seconds": 120.5,
         "width": 1920,
@@ -241,3 +317,21 @@ def sample_media_asset_data():
         "codec": "h264",
         "bitrate": 5000000,
     }
+
+
+@pytest_asyncio.fixture
+async def source_video_id(db_session: AsyncSession, workspace_id: str) -> str:
+    """Create a source video in the database and return its ID."""
+    from app.db.models import SourceRecord
+    
+    source = SourceRecord(
+        workspace_id=workspace_id,
+        title="Test Source Video",
+        source_type="upload",
+        status="completed",
+        checksum="a" * 64,
+    )
+    db_session.add(source)
+    await db_session.flush()
+    await db_session.refresh(source)
+    return source.id

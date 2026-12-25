@@ -124,7 +124,7 @@ async def _evaluate_candidates(
     registry = get_provider_registry()
 
     # Determine provider - use default or from params
-    provider_id = params.routing_override or registry._default_provider_id
+    provider_id = params.routing_override or registry._default_eval_provider_id
     if not provider_id:
         # No provider configured - skip evaluation
         return []

@@ -9,9 +9,13 @@ from fastapi.responses import JSONResponse
 from app.api.sources import create_sources_router
 from app.api.v1.api import api_router
 from app.db.source_repository import SourceRepository
+from app.middleware.csrf import CSRFMiddleware
+from app.middleware.rate_limiting import RateLimitingMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.health import set_database_probe
 from app.core.config import Settings, get_settings
+from app.middleware.metrics import MetricsMiddleware
 from app.core.exceptions import (
     ClipYantraException,
     AuthError,
@@ -23,6 +27,7 @@ from app.core.exceptions import (
 )
 from app.core.logging import setup_logging
 from app.db.session import close_db, init_db
+from app.workers.backup_tasks import celery_app as backup_celery_app
 
 
 def create_app(
@@ -63,6 +68,27 @@ def create_app(
         allow_headers=["*"],
     )
 
+    # Security headers middleware (SEC-001)
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    # Rate limiting middleware (SEC-001)
+    app.add_middleware(RateLimitingMiddleware)
+
+    # CSRF protection middleware (SEC-001)
+    app.add_middleware(
+        CSRFMiddleware,
+        exempt_paths={
+            "/health",
+            "/api/v1/health",
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/security-audit/logs",
+        },
+    )
+
+    # Metrics middleware (MON-001)
+    app.add_middleware(MetricsMiddleware)
+
     # Exception handlers
     register_exception_handlers(app)
 
@@ -90,6 +116,18 @@ def create_app(
     return app
 
 
-    if __name__ == "__main__":
-        import uvicorn
-        uvicorn.run("app.main:create_app", factory=True, host="0.0.0.0", port=8000)
+# Backup Celery beat schedule (BKP-001)
+backup_celery_app.conf.beat_schedule.update({
+    "run-scheduled-backups": {
+        "task": "app.workers.backup_tasks.run_scheduled_backups",
+        "schedule": 3600.0,  # every hour
+    },
+    "run-retention-pruning": {
+        "task": "app.workers.backup_tasks.run_retention_pruning",
+        "schedule": 86400.0,  # every day
+    },
+})
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app.main:create_app", factory=True, host="0.0.0.0", port=8000)

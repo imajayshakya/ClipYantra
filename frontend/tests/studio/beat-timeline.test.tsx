@@ -173,6 +173,27 @@ jest.mock('@/hooks/useStory', () => ({
     error: null,
     refetch: jest.fn(),
   }),
+  useCreateBeat: jest.fn().mockReturnValue({
+    mutate: jest.fn(),
+    mutateAsync: jest.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+  useUpdateBeat: jest.fn().mockReturnValue({
+    mutate: jest.fn(),
+    mutateAsync: jest.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+  useDeleteBeat: jest.fn().mockReturnValue({
+    mutate: jest.fn(),
+    mutateAsync: jest.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
 }));
 
 jest.mock('@/hooks/useCharacters', () => ({

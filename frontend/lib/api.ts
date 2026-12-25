@@ -154,6 +154,9 @@ export const endpoints = {
   transcripts: {
     get: (id: string) => `/transcripts/${id}`,
     update: (id: string) => `/transcripts/${id}`,
+    fallbackPolicy: (mediaAssetId: string) =>
+      `/media-assets/${mediaAssetId}/transcription-fallback-policy`,
+    fallbackHistory: (transcriptId: string) => `/transcripts/${transcriptId}/fallback-history`,
   },
   users: {
     profile: '/users/profile',
@@ -168,6 +171,12 @@ export const endpoints = {
     capability: (providerId: string) => `/providers/evaluation/${providerId}/capabilities`,
     health: (providerId: string) => `/providers/evaluation/${providerId}/health`,
   },
+  renders: {
+    create: (draftId: string) => `/drafts/${draftId}/render`,
+    get: (renderId: string) => `/drafts/renders/${renderId}`,
+    variants: (renderId: string) => `/drafts/renders/${renderId}/variants`,
+    listForDraft: (draftId: string) => `/drafts/${draftId}/renders`,
+  },
   teams: {
     list: '/teams',
     create: '/teams',
@@ -180,5 +189,33 @@ export const endpoints = {
     subscription: '/billing/subscription',
     invoices: '/billing/invoices',
     checkout: '/billing/checkout',
+  },
+  publishing: {
+    accounts: '/publishing/accounts',
+    connect: '/publishing/accounts/connect',
+    callback: '/publishing/accounts/oauth/callback',
+    disconnect: (accountId: string) => `/publishing/accounts/${accountId}`,
+    policies: '/publishing/policies',
+    schedule: '/publishing/schedule',
+    scheduled: '/publishing/scheduled',
+    scheduledById: (id: string) => `/publishing/scheduled/${id}`,
+    approve: (id: string) => `/publishing/scheduled/${id}/approve`,
+    cancel: (id: string) => `/publishing/scheduled/${id}/cancel`,
+    retry: (id: string) => `/publishing/scheduled/${id}/retry`,
+    reconcile: '/publishing/reconcile',
+    schedules: '/publishing/schedules',
+    scheduleById: (id: string) => `/publishing/schedules/${id}`,
+    policyRules: (policyId: string) => `/publishing/policies/${policyId}/rules`,
+    autoPublish: '/publishing/auto-publish',
+  },
+  backups: {
+    list: '/backups',
+    create: '/backups',
+    get: (id: string) => `/backups/${id}`,
+    restore: (id: string) => `/backups/${id}/restore`,
+    status: '/backups/status',
+    retentionPolicies: '/backup-retention-policies',
+    retentionPolicyById: (id: string) => `/backup-retention-policies/${id}`,
+    restoreVerifications: '/backup-restore-verifications',
   },
 } as const;

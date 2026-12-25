@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.services.render_broll import validate_broll_assets
+
 
 # =========================================================================
 # Clip Studio Spec Schema (Pydantic Models)
@@ -483,6 +485,22 @@ class StoryExport:
             warnings.append("No video track found")
         if "caption" not in track_types:
             warnings.append("No caption track found")
+
+        # Validate B-roll assets against timeline bounds (DEF-CLIP-007-002)
+        broll_track = next((t for t in spec.tracks if t.type == "broll"), None)
+        if broll_track:
+            broll_assets = []
+            for clip in broll_track.clips:
+                broll_assets.append({
+                    "start_time": clip.start_frame / spec.timeline.fps if spec.timeline.fps > 0 else 0,
+                    "end_time": clip.end_frame / spec.timeline.fps if spec.timeline.fps > 0 else 0,
+                    "asset_id": clip.metadata.get("asset_id") if clip.metadata else None,
+                    "rights_verified": clip.metadata.get("rights_verified", False) if clip.metadata else False,
+                })
+            broll_validation = validate_broll_assets(broll_assets, spec.timeline.duration_seconds)
+            if not broll_validation["valid"]:
+                warnings.extend(broll_validation["errors"])
+            warnings.extend(broll_validation["warnings"])
 
         return warnings
 

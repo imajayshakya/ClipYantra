@@ -10,6 +10,7 @@ jest.mock('@/hooks/useStoryGeneration', () => ({
   useGenerateStory: jest.fn(),
   useRegenerateStory: jest.fn(),
   useStoryGenerationStatus: jest.fn(),
+  useStoryGenerations: jest.fn(),
   GENERATION_STAGES: [
     {
       id: 'load_context',
@@ -34,9 +35,7 @@ jest.mock('@/hooks/useStoryGeneration', () => ({
   ],
 }));
 
-jest.mock('@/hooks/useStory', () => ({
-  useStoryGenerations: jest.fn(),
-}));
+jest.mock('@/hooks/useStory', () => ({}));
 
 import {
   useGenerateStory,
@@ -44,7 +43,7 @@ import {
   useStoryGenerationStatus,
   GENERATION_STAGES,
 } from '@/hooks/useStoryGeneration';
-import { useStoryGenerations } from '@/hooks/useStory';
+import { useStoryGenerations } from '@/hooks/useStoryGeneration';
 
 // Test wrapper
 const createWrapper = () => {

@@ -1,6 +1,7 @@
 """ING-003 Transcription API schemas."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -91,6 +92,7 @@ class TranscriptResponse(BaseModel):
     segment_count: int
     total_duration_ms: int
     provider_metadata: dict = Field(default_factory=dict)
+    segments: list[TranscriptSegmentResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -140,3 +142,91 @@ class TranscriptionStatusResponse(BaseModel):
     total_duration_ms: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+# --- TRN-002: Transcription fallback schemas ---
+
+class FallbackAttemptRecord(BaseModel):
+    """Single fallback attempt record (provider, error code, timestamp, outcome)."""
+    model_config = ConfigDict(from_attributes=True)
+
+    attempt_index: int = Field(..., description="Zero-based attempt index in the chain")
+    provider: str = Field(..., description="Provider attempted")
+    error_code: str | None = Field(default=None, description="Error code if the attempt failed")
+    timestamp: datetime = Field(..., description="UTC timestamp of the attempt")
+    outcome: str = Field(..., description="succeeded | failed | skipped")
+    error_message: str | None = Field(default=None, description="Human-readable error message")
+
+
+class FallbackPolicyRequest(BaseModel):
+    """Request to create or update a workspace fallback policy."""
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=True, description="Whether fallback is enabled for this workspace")
+    provider_chain: list[str] = Field(
+        default_factory=lambda: ["whisperx", "deepgram"],
+        description="Ordered list of provider names to attempt as fallback",
+    )
+    max_attempts: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        description="Maximum number of providers to attempt in the chain",
+    )
+    retry_delay_ms: int = Field(
+        default=1000,
+        ge=0,
+        le=60_000,
+        description="Delay in milliseconds between fallback attempts",
+    )
+
+
+class FallbackPolicyResponse(BaseModel):
+    """Response for a workspace fallback policy."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    workspace_id: str
+    enabled: bool
+    provider_chain: list[str]
+    max_attempts: int
+    retry_delay_ms: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class FallbackHistoryResponse(BaseModel):
+    """Response for fallback history of a transcript."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    transcript_id: str
+    attempt_index: int
+    provider: str
+    error_code: str | None = None
+    timestamp: datetime
+    outcome: str
+    error_message: str | None = None
+
+
+class FallbackHistoryListResponse(BaseModel):
+    """Paginated fallback history list response."""
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[FallbackHistoryResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    has_next: bool
+    has_prev: bool
+
+
+class FallbackStatusResponse(BaseModel):
+    """Transcript fallback status included in transcript response."""
+    model_config = ConfigDict(from_attributes=True)
+
+    fallback_used: bool
+    fallback_provider: str | None = None
+    primary_provider: str | None = None
+    fallback_chain: list[dict] | None = None

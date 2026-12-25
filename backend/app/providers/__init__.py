@@ -13,6 +13,7 @@ from app.providers.gemini_multimodal import GeminiMultimodalProvider
 from app.providers.openai_multimodal import OpenAIMultimodalProvider
 from app.providers.azure_openai_multimodal import AzureOpenAIMultimodalProvider
 from app.providers.vertex_ai_multimodal import VertexAIMultimodalProvider
+from app.providers.custom_multimodal import CustomMultimodalProvider, create_custom_provider
 from app.providers.retry_policy import (
     with_provider_retry,
     ProviderRetryConfig,
@@ -41,6 +42,8 @@ __all__ = [
     "OpenAIMultimodalProvider",
     "AzureOpenAIMultimodalProvider",
     "VertexAIMultimodalProvider",
+    "CustomMultimodalProvider",
+    "create_custom_provider",
     "with_provider_retry",
     "ProviderRetryConfig",
     "DEFAULT_RETRY_CONFIG",

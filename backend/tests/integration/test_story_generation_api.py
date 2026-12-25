@@ -35,7 +35,7 @@ TEST_DATABASE_URL_SYNC = "sqlite:///:memory:"
 
 # Fixture constants
 TEST_WORKSPACE_ID = "00000000-0000-0000-0000-000000000001"
-TEST_USER_ID = "test-user-id"
+TEST_USER_ID = "00000000-0000-0000-0000-000000000002"
 TEST_USER_EMAIL = "test@example.com"
 TEST_USER_PASSWORD = "test-password-123"
 

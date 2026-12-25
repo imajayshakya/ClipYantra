@@ -1,0 +1,131 @@
+name: ClipYantra Load Tests (LOD-001)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Daily baseline load test run
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'k6 scenario (rampUp, sustained, spike, soak)'
+        required: false
+        default: 'sustained'
+      script:
+        description: 'k6 script to run (api_endpoints, concurrent_jobs, celery_worker, db_pool, ffmpeg_render, websocket_throughput, or all)'
+        required: false
+        default: 'all'
+
+env:
+  PYTHON_VERSION: '3.12'
+  NODE_VERSION: '20'
+  K6_VERSION: 'v0.51.0'
+  BASE_URL: 'http://localhost:8000'
+
+jobs:
+  load-test:
+    name: Load Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ------------------------------------------------------------------
+      # Install k6 (CI-installed binary, no runtime dependency)
+      # ------------------------------------------------------------------
+      - name: Install k6
+        run: |
+          wget -q https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz
+          tar -xzf k6-${K6_VERSION}-linux-amd64.tar.gz
+          sudo mv k6-${K6_VERSION}-linux-amd64/k6 /usr/local/bin/
+          k6 version
+
+      # ------------------------------------------------------------------
+      # Start backend stack (PostgreSQL, Redis, API, Celery worker)
+      # ------------------------------------------------------------------
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'uv'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: latest
+          enable-cache: true
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: |
+          uv sync --frozen --all-extras
+
+      - name: Start Docker services
+        run: |
+          docker-compose -f infra/docker/docker-compose.yml up -d postgres redis
+          sleep 10
+
+      - name: Start API server
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/clipyantra
+          REDIS_URL: redis://localhost:6379/0
+          APP_ENV: testing
+        run: |
+          uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 > /tmp/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+          sleep 15
+          curl -sf http://localhost:8000/health || (cat /tmp/api.log && exit 1)
+
+      - name: Start Celery worker
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgresql:postgres@localhost:5432/clipyantra
+          REDIS_URL: redis://localhost:6379/0
+          CELERY_BROKER_URL: redis://localhost:6379/1
+          CELERY_RESULT_BACKEND: redis://localhost:6379/2
+        run: |
+          uv run celery -A app.workers.render_job.celery_app worker --pool=solo --concurrency=1 --loglevel=info > /tmp/celery.log 2>&1 &
+          echo $! > /tmp/celery.pid
+          sleep 5
+
+      # ------------------------------------------------------------------
+      # Run k6 load tests
+      # ------------------------------------------------------------------
+      - name: Run k6 load tests
+        env:
+          BASE_URL: ${{ env.BASE_URL }}
+          K6_SCENARIO: ${{ github.event.inputs.scenario || 'sustained' }}
+        run: |
+          ./scripts/load-tests/k6-run.sh --scenario "${K6_SCENARIO}" --script "${{ github.event.inputs.script || 'all' }}"
+
+      # ------------------------------------------------------------------
+      # Stop services
+      # ------------------------------------------------------------------
+      - name: Stop API and Celery
+        if: always()
+        run: |
+          kill $(cat /tmp/api.pid) 2>/dev/null || true
+          kill $(cat /tmp/celery.pid) 2>/dev/null || true
+
+      - name: Stop Docker services
+        if: always()
+        run: |
+          docker-compose -f infra/docker/docker-compose.yml down
+
+      # ------------------------------------------------------------------
+      # Upload k6 results as artifact (purged after run per policy)
+      # ------------------------------------------------------------------
+      - name: Upload load test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-load-test-results
+          path: |
+            load-tests/k6/results-*.json
+            load-tests/k6/results-*.csv
+          retention-days: 1

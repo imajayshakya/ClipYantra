@@ -5,11 +5,11 @@ import {
   useGenerateStory,
   useRegenerateStory,
   useStoryGenerationStatus,
+  useStoryGenerations,
   GENERATION_STAGES,
   StoryGenerationRequest,
   StoryRegenerateRequest,
 } from '@/hooks/useStoryGeneration';
-import { useStoryGenerations } from '@/hooks/useStory';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';

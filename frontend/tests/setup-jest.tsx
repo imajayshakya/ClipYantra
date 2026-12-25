@@ -2,6 +2,55 @@ import 'jest-environment-jsdom';
 import '@testing-library/jest-dom';
 import React from 'react';
 
+// Polyfill crypto.randomUUID for jsdom environment
+if (typeof globalThis.crypto === 'undefined') {
+  globalThis.crypto = {} as Crypto;
+}
+if (typeof globalThis.crypto.randomUUID !== 'function') {
+  globalThis.crypto.randomUUID = () => {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  };
+}
+
+// Mock HTMLMediaElement.play() for jsdom (not implemented in jsdom)
+// Use Object.defineProperty to override native getters that throw "Not implemented"
+if (typeof HTMLMediaElement !== 'undefined') {
+  Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+    value: function() { return Promise.resolve(); },
+    writable: true,
+    configurable: true
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+    value: function() {},
+    writable: true,
+    configurable: true
+  });
+}
+if (typeof HTMLVideoElement !== 'undefined') {
+  Object.defineProperty(HTMLVideoElement.prototype, 'play', {
+    value: function() { return Promise.resolve(); },
+    writable: true,
+    configurable: true
+  });
+  Object.defineProperty(HTMLVideoElement.prototype, 'pause', {
+    value: function() {},
+    writable: true,
+    configurable: true
+  });
+}
+
+// Mock requestFullscreen for jsdom
+if (typeof Element !== 'undefined' && !Element.prototype.requestFullscreen) {
+  Element.prototype.requestFullscreen = jest.fn().mockResolvedValue(undefined);
+}
+if (typeof Document !== 'undefined' && !Document.prototype.exitFullscreen) {
+  Document.prototype.exitFullscreen = jest.fn().mockResolvedValue(undefined);
+}
+
 // Basic Jest setup for Next.js frontend
 // Mock globals or setup common mocks here
 
@@ -153,6 +202,45 @@ jest.mock('lucide-react', () => {
     'ExternalLink',
     'MessageSquare',
     'RotateCcw',
+    // CLIP-002: PreviewCanvas icons (with Icon suffix)
+    'CropIcon',
+    'FileTextIcon',
+    'VideoIcon',
+    'FolderIcon',
+    'SearchIcon',
+    'CopyIcon',
+    'MusicIcon',
+    'ImageIcon',
+    'TypeIcon',
+    'PaletteIcon',
+    'SparklesIcon',
+    'SliderHorizontalIcon',
+    'ExpandIcon',
+    'MaximizeIcon',
+    'MinimizeIcon',
+    'SettingsIcon',
+    'SkipBackIcon',
+    'SkipForwardIcon',
+    'Volume2Icon',
+    'PlayIcon',
+    'PauseIcon',
+    'Volume2Icon',
+    'VolumeXIcon',
+    'RotateCcwIcon',
+    'PlusIcon',
+    'FlipHorizontalIcon',
+    'FlipVerticalIcon',
+    'AlignLeftIcon',
+    'AlignCenterIcon',
+    'AlignRightIcon',
+    'BoldIcon',
+    'ItalicIcon',
+    'UnderlineIcon',
+    'ColorPickerIcon',
+    // CLIP-003: TimelineTrack icons (with Icon suffix)
+    'LockIcon',
+    'UnlockIcon',
+    'Trash2Icon',
   ];
 
   const mockComponents: any = {};
@@ -308,11 +396,59 @@ jest.mock('@/components/ui/switch', () => ({
 }));
 
 jest.mock('@/components/ui/input', () => ({
-  Input: ({ className, ...props }: any) => <input className={className} {...props} />,
+  Input: ({ label, className, ...props }: any) => (
+    <label>
+      {label && <span>{label}</span>}
+      <input className={className} {...props} />
+    </label>
+  ),
+  Textarea: ({ label, className, ...props }: any) => (
+    <label>
+      {label && <span>{label}</span>}
+      <textarea className={className} {...props} />
+    </label>
+  ),
   Checkbox: ({ className, ...props }: any) => (
     <input type="checkbox" className={className} {...props} />
   ),
   RadioGroup: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+}));
+
+// Mock lucide-react icons used by PUB-002 components
+jest.mock('lucide-react', () => ({
+  RefreshCw: ({ className }: any) => (
+    <svg data-testid="icon-refreshcw" className={className} aria-hidden="true" />
+  ),
+  Send: ({ className }: any) => (
+    <svg data-testid="icon-send" className={className} aria-hidden="true" />
+  ),
+  Calendar: ({ className }: any) => (
+    <svg data-testid="icon-calendar" className={className} aria-hidden="true" />
+  ),
+  Clock: ({ className }: any) => (
+    <svg data-testid="icon-clock" className={className} aria-hidden="true" />
+  ),
+  Trash2: ({ className }: any) => (
+    <svg data-testid="icon-trash2" className={className} aria-hidden="true" />
+  ),
+  AlertTriangle: ({ className }: any) => (
+    <svg data-testid="icon-alerttriangle" className={className} aria-hidden="true" />
+  ),
+  ExternalLink: ({ className }: any) => (
+    <svg data-testid="icon-externallink" className={className} aria-hidden="true" />
+  ),
+  Plus: ({ className }: any) => (
+    <svg data-testid="icon-plus" className={className} aria-hidden="true" />
+  ),
+  Pause: ({ className }: any) => (
+    <svg data-testid="icon-pause" className={className} aria-hidden="true" />
+  ),
+  Play: ({ className }: any) => (
+    <svg data-testid="icon-play" className={className} aria-hidden="true" />
+  ),
+  ArrowLeft: ({ className }: any) => (
+    <svg data-testid="icon-arrowleft" className={className} aria-hidden="true" />
+  ),
 }));
 
 // Mock Select compound components (used by ExportDialog)
@@ -398,6 +534,7 @@ jest.mock('@/components/ui/select', () => {
 
   // Also export the simple Select component for other uses
   const Select = ({
+    label,
     options,
     value,
     onValueChange,
@@ -406,24 +543,27 @@ jest.mock('@/components/ui/select', () => {
     disabled,
     ...props
   }: any) => (
-    <select
-      className={className}
-      value={value}
-      onChange={(e) => onValueChange?.(e.target.value)}
-      disabled={disabled}
-      {...props}
-    >
-      {placeholder && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {options?.map((opt: any) => (
-        <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
+    <label>
+      {label && <span>{label}</span>}
+      <select
+        className={className}
+        value={value}
+        onChange={(e) => onValueChange?.(e.target.value)}
+        disabled={disabled}
+        {...props}
+      >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
+        {options?.map((opt: any) => (
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 
   return {
